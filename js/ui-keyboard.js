@@ -169,7 +169,7 @@ export function renderKeyboardLabels() {
     if (romanEl) romanEl.textContent = deg.roman;
     if (noteEl) noteEl.textContent = deg.noteUpper;
     if (chordEl) {
-      chordEl.textContent = st.playMode === 'melody' ? deg.melodyLabel : deg.chordLabel;
+      chordEl.textContent = deg.chordLabel;
     }
   });
 }

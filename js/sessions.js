@@ -73,7 +73,7 @@ export function buildSessionPayload(name, state, looperSnapshot) {
     selectedDrums,
     yAxisMode: ['filter', 'volume', 'drive'].includes(state.yAxisMode) ? state.yAxisMode : 'filter',
     keyStrike: typeof state.keyStrike === 'boolean' ? state.keyStrike : true,
-    progressionIndex: intInRange(state.progressionIndex, -1, 15),
+    progressionIndex: intInRange(state.progressionIndex, -1, 31),
     progressionOctave: intInRange(state.progressionOctave, -1, 1, 0),
     sidechainLevel: intInRange(state.sidechainLevel, 0, 3, 2),
     fillLevel: intInRange(state.fillLevel, 0, 3, 2),

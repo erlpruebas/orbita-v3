@@ -4,7 +4,10 @@ import { test } from 'node:test';
 import { HELP_CONTENT } from '../js/help-content.js';
 import { t } from '../js/i18n.js';
 import { VIDEO_STYLES } from '../js/short-video.js';
+import { getState, setState } from '../js/state.js';
+import { getDiatonicDegrees } from '../js/theory.js';
 import { TUTORIAL_STEPS } from '../js/tutorial.js';
+import { renderKeyboardLabels } from '../js/ui-keyboard.js';
 
 const root = new URL('../', import.meta.url);
 const html = await readFile(new URL('index.html', root), 'utf8');
@@ -115,6 +118,31 @@ test('el OLED tiene cuatro casillas y el estudio expone cámara, título y accio
   assert.match(stripStyles, /grid-template-columns:\s*repeat\(4, minmax\(0, 1fr\)\)/);
 });
 
+test('las siete teclas muestran su acorde en los modos Acordes y Melodía', context => {
+  const { rootSemitone, scaleMode, octaveOffset, notation, playMode } = getState();
+  const labels = Array.from({ length: 7 }, () => ({ textContent: '' }));
+  globalThis.document = {
+    querySelector(selector) {
+      const [, index] = selector.match(/^\.key-pad\[data-degree="([0-6])"\]$/);
+      return { querySelector: child => child === '.key-chord' ? labels[index] : null };
+    }
+  };
+  context.after(() => {
+    delete globalThis.document;
+    setState({ rootSemitone, scaleMode, octaveOffset, notation, playMode });
+  });
+
+  for (const notation of ['solfege', 'letter']) {
+    for (const playMode of ['chord', 'melody']) {
+      for (const label of labels) label.textContent = '';
+      setState({ rootSemitone: 0, scaleMode: 'M', octaveOffset: 1, notation, playMode });
+      renderKeyboardLabels();
+      const expected = getDiatonicDegrees(0, 'M', 1, null, notation).map(degree => degree.chordLabel);
+      assert.deepEqual(labels.map(label => label.textContent), expected, `${notation} / ${playMode}`);
+    }
+  }
+});
+
 test('el teclado Custom reproduce el zigzag del chasis y la PWA usa la caché actual', async () => {
   const editor = html.match(/id="custom-scale-editor"[^>]*>\s*((?:<div class="custom-key-row"[^>]*><\/div>\s*)+)/)[1];
   const rows = [...editor.matchAll(/data-degrees="([\d ]+)"/g)].map(([, degrees]) => degrees.split(' ').map(Number));
@@ -123,7 +151,7 @@ test('el teclado Custom reproduce el zigzag del chasis y la PWA usa la caché ac
     .map(file => readFile(new URL(file, root), 'utf8')));
   assert.match(css, /html, body\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*clip/);
   assert.match(tokens, /--chassis-bg:\s*#141518;/);
-  assert.match(serviceWorker, /const CACHE_NAME = 'orbita-v3-hw-v2';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'orbita-v3-hw-v3';/);
 });
 
 test('el looper tiene cuatro botones de 32 px y un selector de audio oculto', async () => {
@@ -247,6 +275,8 @@ test('el tutorial tiene siete objetivos reales y explica el detector en ambos id
   assert.match(t(detector.body, 'en'), /microphone.*sing or play.*20 seconds.*heat map.*red.*green.*dominant.*apply/i);
   const dice = TUTORIAL_STEPS.find(({ target }) => target === '#btn-beat-dice');
   for (const lang of languages) assert.match(t(dice.body, lang), /🎲.*\+1/u);
+  assert.match(t('tutorial.4.body', 'es'), /32 progresiones/);
+  assert.match(t('tutorial.4.body', 'en'), /32 progressions/);
 });
 
 test('la ayuda bilingüe incluye una sección dedicada a la estadística de notas y los cuatro colores', () => {
@@ -266,6 +296,8 @@ test('la ayuda bilingüe incluye una sección dedicada a la estadística de nota
   assert.match(en.topics.flat().join(' '), /frequencies.*presence.*rolling 20-second window.*red.*orange.*yellow.*green.*major or minor.*reference pitch.*voice/i);
   assert.match(HELP_CONTENT.es.flatMap(({ topics }) => topics.flat()).join(' '), /zigzag.*Mayor \(M.*menor \(m.*octava 0.*Melodía/);
   assert.match(HELP_CONTENT.en.flatMap(({ topics }) => topics.flat()).join(' '), /zigzag.*Major \(M.*minor \(m.*octave 0.*Melody/);
+  assert.match(HELP_CONTENT.es.flatMap(({ topics }) => topics.flat()).join(' '), /32 progresiones.*0 indica que la progresión está desactivada/);
+  assert.match(HELP_CONTENT.en.flatMap(({ topics }) => topics.flat()).join(' '), /32 progressions.*0 means the progression is off/);
   assert.match(HELP_CONTENT.es.flatMap(({ topics }) => topics.flat()).join(' '), /🎲.*808.*Log Drum.*Eco.*Normal.*Estudio.*sidechain.*cuatro compases/);
   assert.match(HELP_CONTENT.en.flatMap(({ topics }) => topics.flat()).join(' '), /🎲.*808.*Log Drum.*Eco.*Normal.*Studio.*Sidechain.*four bars/);
   assert.match(HELP_CONTENT.es.flatMap(({ topics }) => topics.flat()).join(' '), /Filtro de voz a posteriori.*0 a 3 LEDs.*Toca o haz clic en la onda.*Ajuste fino SINCRO.*Puro.*Escenario.*Club.*Videoclip/);

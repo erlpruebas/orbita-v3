@@ -71,7 +71,7 @@ const configValidators = {
   micFilterLevel: value => [0, 1, 2, 3].includes(value),
   backingTrackVol: value => Number.isFinite(value) && value >= 0 && value <= 1.5,
   cameraEnabled: value => typeof value === 'boolean',
-  progressionIndex: value => Number.isInteger(value) && value >= -1 && value <= 15,
+  progressionIndex: value => Number.isInteger(value) && value >= -1 && value <= 31,
   progressionOctave: value => [-1, 0, 1].includes(value),
   sidechainLevel: value => [0, 1, 2, 3].includes(value),
   fillLevel: value => [0, 1, 2, 3].includes(value),

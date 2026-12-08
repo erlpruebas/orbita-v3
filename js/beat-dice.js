@@ -3,6 +3,7 @@
 import { ACCOMPANIMENT_PATTERNS } from './accompaniment.js';
 import { startOrRestartBeatTransport } from './clock-looper.js';
 import { DRUM_PATTERNS } from './drum-engine.js';
+import { POPULAR_PROGRESSIONS } from './progressions.js';
 import { getState } from './state.js';
 import { SYNTH_PRESETS } from './synth-presets.js';
 import { getNoteNameUpper } from './theory.js';
@@ -104,7 +105,7 @@ export function rollBeatDice() {
   const bpm = randomInt(80, 120);
   const rootSemitone = randomInt(0, 11);
   const scaleMode = Math.random() < 0.5 ? 'M' : 'm';
-  const progressionIndex = randomInt(0, 15);
+  const progressionIndex = randomInt(0, POPULAR_PROGRESSIONS.length - 1);
   const humanize = randomInt(0, 2);
   const label = DRUM_PATTERNS[selectedDrums[DICE_SLOT]].name;
   const key = getNoteNameUpper(rootSemitone, st.notation) + (scaleMode === 'm' ? 'm' : '');

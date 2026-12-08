@@ -4,7 +4,7 @@ export const HELP_CONTENT = {
     {
       title: 'Teclado, expresión y sonido',
       topics: [
-        ['Siete teclas', 'Cada tecla corresponde a un grado I–VII. En PC usa Z S X D C F V en ese orden. El LED ámbar indica Acordes y el esmeralda, Melodía.'],
+        ['Siete teclas', 'Cada tecla corresponde a un grado I–VII y muestra su acorde en ambos modos. En PC usa Z S X D C F V en ese orden. El LED ámbar indica Acordes y el esmeralda, Melodía.'],
         ['Eje Y y golpe de tecla', 'Mantén la tecla y desliza en vertical. El botón de eje Y cambia entre filtro (cian), volumen (esmeralda) y distorsión (ámbar). El rayo ámbar añade el golpe inicial al patrón de acompañamiento. Apágalo para usar solo el patrón.'],
         ['Sonido, octava y efectos', 'Cambia el sonido y la octava con sus flechas. Los tres LED cian del humanizador añaden variaciones de tiempo e intensidad. Los tres violetas de reverb indican la cantidad de ambiente.']
       ]
@@ -30,7 +30,7 @@ export const HELP_CONTENT = {
         ['Banco y pantalla OLED', 'Guarda hasta nueve favoritos de cada banco de 50 sonidos, acompañamientos y baterías. Pulsa una de sus tres casillas OLED para abrir el banco correspondiente.'],
         ['🎲 Dado Mágico', 'Pulsa el dado de la cabecera para arrancar un beat con batería, instrumento, acompañamiento y progresión. El aviso indica el estilo, el BPM y la tonalidad. El teclado queda en Melodía en octava +1 para improvisar encima.'],
         ['Acompañamiento, baterías 2026 y tempo', 'El acompañamiento 0 es Manual. Los patrones 1–9 siguen el grado que tocas o la progresión y usan el instrumento activo para graves, acordes y frases agudas. Los arreglos modernos varían cada 2 o 4 compases y comparten el swing de la batería. Activa la batería con ▶ y prueba el 808 de Trap o el Log Drum de Amapiano. Marca el tempo con toques seguidos sobre BPM. Si cambias el BPM en marcha, el reloj respeta los golpes programados y aplica el nuevo tempo a partir del siguiente paso. El LED cian indica que el metrónomo está habilitado para el transporte o la precuenta.'],
-        ['Progresiones y modo Melodía', 'Junto a II, ▲ y ▼ recorren 16 secuencias. ▶ arranca la elegida o la primera desde 0. La cuarta casilla OLED muestra su nombre y el teclado ilumina el grado activo. En Manual oyes tríadas sostenidas. Con un patrón activo, el acompañamiento toca el compás completo. La octava de progresión empieza en octava 0. Si tocas una tecla en modo Acordes mientras suena la progresión, el teclado pasa a Melodía y sube a +1 si estaba en 0 o más abajo. Puedes elegir la octava del teclado entre −2 y +2.'],
+        ['Progresiones y modo Melodía', 'Junto a II, ▲ y ▼ recorren las 32 progresiones. El 0 indica que la progresión está desactivada. ▶ arranca la elegida o la primera desde 0. La cuarta casilla OLED muestra su nombre y el teclado ilumina el grado activo. En Manual oyes tríadas sostenidas. Con un patrón activo, el acompañamiento toca el compás completo. La octava de progresión empieza en octava 0. Si tocas una tecla en modo Acordes mientras suena la progresión, el teclado pasa a Melodía y sube a +1 si estaba en 0 o más abajo. Puedes elegir la octava del teclado entre −2 y +2.'],
         ['Motor de beats y rendimiento', 'En ⚙ CONFIG, elige Eco para reducir la carga, Normal para el uso habitual o Estudio para una programación más frecuente. Ajusta la octava de progresión a −1, 0 o +1. El sidechain baja el volumen del instrumento al sonar el bombo y el fill introduce un remate de batería cada cuatro compases. Ambos van de 0 (desactivado) a 3 (máximo).']
       ]
     },
@@ -69,7 +69,7 @@ export const HELP_CONTENT = {
     {
       title: 'Keyboard, expression and sound',
       topics: [
-        ['Seven keys', 'Each key plays a degree from I to VII. On a computer, use Z S X D C F V in that order. Amber means Chord mode and emerald means Melody mode.'],
+        ['Seven keys', 'Each key plays a degree from I to VII and shows its chord in both modes. On a computer, use Z S X D C F V in that order. Amber means Chord mode and emerald means Melody mode.'],
         ['Y axis and key strike', 'Hold a key and drag vertically. The Y-axis button cycles through filter (cyan), volume (emerald) and drive (amber). The amber lightning bolt adds an initial strike to the accompaniment pattern. Turn it off to hear the pattern alone.'],
         ['Sound, octave and effects', 'Use the arrows to change sound or octave. Three cyan humanizer LEDs show the amount of timing and velocity variation. The three violet reverb LEDs show the amount of ambience.']
       ]
@@ -95,7 +95,7 @@ export const HELP_CONTENT = {
         ['Bank and OLED display', 'Save up to nine favorites each from the 50 sounds, accompaniments and drum patterns. Press one of their three OLED labels to open its bank.'],
         ['🎲 Magic Dice', 'Tap the dice in the header to start a beat with drums, an instrument, accompaniment and a progression. The notification shows the style, BPM and key. The keyboard is ready for improvising in Melody mode at octave +1.'],
         ['Accompaniment, 2026 drums and tempo', 'Accompaniment 0 is Manual. Patterns 1–9 follow the degree you play or the progression and use the active instrument for bass, chords and high phrases. Modern arrangements vary every 2 or 4 bars and share the drum swing. Start the drums with ▶ and try the Trap 808 or Amapiano Log Drum. Tap BPM repeatedly to set the tempo. If you change BPM during playback, scheduled hits keep their timing and the new tempo starts with the next step. The cyan LED indicates that the metronome is enabled for transport or count-in.'],
-        ['Progressions and Melody mode', 'Beside II, ▲ and ▼ cycle through 16 sequences. ▶ plays the selected progression or starts the first one from 0. The fourth OLED cell shows its name and the keyboard lights up the current degree. Manual plays sustained triads. An active accompaniment plays the full bar. The progression defaults to octave 0. Play a key in Chord mode while a progression is running to switch to Melody and move to +1 if you were at 0 or below. You can set the keyboard octave from −2 to +2.'],
+        ['Progressions and Melody mode', 'Beside II, ▲ and ▼ cycle through the 32 progressions. A 0 means the progression is off. ▶ plays the selected progression or starts the first one from 0. The fourth OLED cell shows its name and the keyboard lights up the current degree. Manual plays sustained triads. An active accompaniment plays the full bar. The progression defaults to octave 0. Play a key in Chord mode while a progression is running to switch to Melody and move to +1 if you were at 0 or below. You can set the keyboard octave from −2 to +2.'],
         ['Beat engine and performance', 'In ⚙ Settings, use Eco to reduce load, Normal for everyday playing or Studio for more frequent scheduling. Set the progression octave to −1, 0 or +1. Sidechain ducks the instrument when the kick hits, and fills add a drum turnaround every four bars. Both range from 0 (off) to 3 (maximum).']
       ]
     },

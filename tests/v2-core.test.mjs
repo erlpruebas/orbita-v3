@@ -224,34 +224,46 @@ test('las familias de textos, los siete pasos y los doce intervalos están dispo
   assert.equal(SHORT_INTERVAL_LABELS.en[7], 'P5');
 });
 
-test('hay 16 progresiones únicas con grados del 0 al 6 y selección circular', context => {
+test('hay 32 progresiones únicas con grados del 0 al 6 y selección circular', context => {
   const previous = getState().progressionIndex;
   context.after(() => setState({ progressionIndex: previous }));
-  assert.equal(POPULAR_PROGRESSIONS.length, 16);
-  assert.equal(new Set(POPULAR_PROGRESSIONS.map(prog => prog.id)).size, 16);
-  assert.equal(new Set(POPULAR_PROGRESSIONS.map(prog => prog.roman)).size, 16);
+  assert.equal(POPULAR_PROGRESSIONS.length, 32);
+  assert.equal(new Set(POPULAR_PROGRESSIONS.map(prog => prog.id)).size, 32);
+  assert.equal(new Set(POPULAR_PROGRESSIONS.map(prog => prog.roman)).size, 32);
   for (const prog of POPULAR_PROGRESSIONS) {
     assert.ok(prog.nameEs && prog.nameEn && prog.genreEs && prog.genreEn);
     assert.ok(prog.degrees.every(degree => Number.isInteger(degree) && degree >= 0 && degree <= 6));
     assert.equal(prog.roman, prog.degrees.map(degree => ROMAN_DEGREES[degree]).join(' - '));
+    assert.equal(t(`progressions.${prog.id}.name`, 'es'), prog.nameEs);
+    assert.equal(t(`progressions.${prog.id}.name`, 'en'), prog.nameEn);
+    assert.equal(t(`progressions.${prog.id}.genre`, 'es'), prog.genreEs);
+    assert.equal(t(`progressions.${prog.id}.genre`, 'en'), prog.genreEn);
   }
   assert.deepEqual(POPULAR_PROGRESSIONS.map(({ id, degrees }) => [id, degrees]), [
     ['trap_dark', [0, 5]], ['dark_descent', [0, 5, 2, 6]], ['andalusian', [0, 6, 5, 4]],
     ['reggaeton', [5, 3, 0, 4]], ['trap_tension', [0, 3, 5, 4]], ['minor_circle', [0, 3, 6, 2]],
     ['afro_sunset', [3, 6, 2, 5]], ['pluggnb_dream', [0, 5, 3, 4]], ['pluggnb_night', [0, 3, 6, 5]],
     ['indie_bittersweet', [0, 2, 5, 3]], ['bedroom_jazz', [0, 5, 1, 4]], ['ukg_club', [5, 4, 3, 4]],
-    ['afro_vamp', [0, 3]], ['hiphop_loop', [0, 4]], ['indie_emotive', [3, 4, 2, 5]], ['urban_anthem', [5, 6, 0, 0]]
+    ['afro_vamp', [0, 3]], ['hiphop_loop', [0, 4]], ['indie_emotive', [3, 4, 2, 5]], ['urban_anthem', [5, 6, 0, 0]],
+    ['universal_pop', [0, 4, 5, 3]], ['indie_anthem', [3, 0, 4, 5]], ['neo_soul_walk', [3, 2, 1, 0]],
+    ['urban_bounce', [0, 6, 5, 6]], ['latin_flow', [0, 4, 5, 2]], ['dark_vamp', [0, 6]],
+    ['dream_pop', [3, 4, 0, 5]], ['emotional_rnb', [1, 4, 0, 5]], ['afro_groove', [0, 3, 4, 3]],
+    ['house_lift', [5, 3, 4, 2]], ['nostalgic_rise', [0, 2, 3, 4]], ['trap_climb', [0, 5, 3, 6]],
+    ['chill_loop', [3, 0]], ['urban_minor_cadence', [0, 6, 3, 4]], ['synth_drive', [5, 6, 0, 4]],
+    ['pachelbel', [0, 4, 5, 2, 3, 0, 3, 4]]
   ]);
   assert.equal(selectProgression(-1, true), -1);
   assert.equal(getState().progressionIndex, -1);
-  assert.equal(selectProgression(1), 0);
-  assert.equal(selectProgression(-1), -1);
-  assert.equal(selectProgression(-1), 15);
+  for (let index = 0; index <= 31; index++) {
+    assert.equal(selectProgression(1), index);
+    assert.equal(getState().progressionIndex, index);
+  }
+  setState({ progressionIndex: 32 });
+  assert.equal(getState().progressionIndex, 31);
   assert.equal(selectProgression(1), -1);
-  assert.equal(selectProgression(1), 0);
-  assert.equal(selectProgression(15), 15);
-  setState({ progressionIndex: 16 });
-  assert.equal(getState().progressionIndex, 15);
+  assert.equal(getState().progressionIndex, -1);
+  assert.equal(selectProgression(-1), 31);
+  assert.equal(getState().progressionIndex, 31);
 });
 
 test('los 50 patrones de acompañamiento conservan sus IDs y los modernos frasean en varios registros', () => {
@@ -547,7 +559,7 @@ test('el estado inicial arranca seco y guarda preferencias, excluyendo la reprod
   const preferences = {
     scaleMode: 'custom', customScale: andalusian.degrees, customPresetId: 'andalusian',
     lang: 'en', notation: 'letter', micFilterLevel: 3, cameraEnabled: true,
-    progressionIndex: 15, progressionOctave: -1, sidechainLevel: 0, fillLevel: 3,
+    progressionIndex: 31, progressionOctave: -1, sidechainLevel: 0, fillLevel: 3,
     tutorialDone: true, backingTrackVol: 1.25, performanceMode: 'eco'
   };
   initial.setState({ ...preferences, progressionPlaying: true, reverbLevel: 3,
@@ -619,7 +631,7 @@ test('las sesiones se guardan, ordenan, renombran, cargan y borran con un storag
     playMode: 'melody', humanize: 2, reverbLevel: 3, accompaniment: 2, selectedAccompaniments: [4, 7],
     octaveOffset: -1, activeSoundSlot: 1, selectedSounds: [5, 9], bpm: 120,
     activeDrumSlot: 1, selectedDrums: [3, 8], yAxisMode: 'drive', keyStrike: false,
-    progressionIndex: 2, progressionOctave: 1, sidechainLevel: 0, fillLevel: 3, performanceMode: 'studio'
+    progressionIndex: 31, progressionOctave: 1, sidechainLevel: 0, fillLevel: 3, performanceMode: 'studio'
   };
   setState(musicalState);
   importLooperSnapshot(loopAt120());
@@ -1053,7 +1065,7 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       assert.ok(Math.abs(restored.events[0].offsetSec * restored.bpm - loop.events[0].offsetSec * loop.bpm) < 1e-9);
     });
 
-    await context.test('200 tiradas usan el hueco 9 de los tres bancos completos y respetan favoritos y tempo', dice => {
+    await context.test('200 tiradas recorren el catálogo de progresiones y respetan favoritos y tempo', dice => {
       const previous = { ...getState() };
       dice.after(() => {
         stopAllTransportForPlayback();
@@ -1094,6 +1106,7 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       }));
       setState(initialBanks);
 
+      const seenProgressions = new Set();
       for (let roll = 0; roll < 200; roll++) {
         const { bpm, label } = rollBeatDice();
         const st = getState();
@@ -1106,7 +1119,8 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
         assert.equal(st.octaveOffset, 1);
         assert.ok(Number.isInteger(st.rootSemitone) && 0 <= st.rootSemitone && st.rootSemitone <= 11);
         assert.ok(['M', 'm'].includes(st.scaleMode));
-        assert.ok(Number.isInteger(st.progressionIndex) && 0 <= st.progressionIndex && st.progressionIndex <= 15);
+        assert.ok(Number.isInteger(st.progressionIndex) && 0 <= st.progressionIndex && st.progressionIndex <= 31);
+        seenProgressions.add(st.progressionIndex);
         assert.ok([0, 1, 2].includes(st.humanize));
         assert.equal(label, getActiveDrumPattern().name);
         for (const bank of banks) {
@@ -1119,6 +1133,7 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
           bank.seen.add(ids[8]);
         }
       }
+      assert.ok([...seenProgressions].some(index => index >= 16), 'El Dado incluye las progresiones nuevas');
       for (const { name, seen, favorites } of banks) {
         assert.ok([...seen].some(id => id <= 8), name);
         assert.ok([...seen].some(id => id >= 9), name);

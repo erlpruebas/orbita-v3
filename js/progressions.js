@@ -26,7 +26,23 @@ export const POPULAR_PROGRESSIONS = Object.freeze([
   ['afro_vamp', 'Afro Vamp 2 Acordes', 'Afro 2-Chord Vamp', [0, 3], 'Afrobeats', 'Afrobeats'],
   ['hiphop_loop', 'Hip-Hop Freestyle', 'Hip-Hop Freestyle', [0, 4], 'Hip-Hop', 'Hip-Hop'],
   ['indie_emotive', 'Pop Indie Emotivo', 'Emotive Indie Pop', [3, 4, 2, 5], 'Indie Electrónico', 'Electronic Indie'],
-  ['urban_anthem', 'Estribillo Urbano', 'Urban Anthem', [5, 6, 0, 0], 'Urbano / Club', 'Urban / Club']
+  ['urban_anthem', 'Estribillo Urbano', 'Urban Anthem', [5, 6, 0, 0], 'Urbano / Club', 'Urban / Club'],
+  ['universal_pop', 'Pop Universal', 'Universal Pop', [0, 4, 5, 3], 'Pop', 'Pop'],
+  ['indie_anthem', 'Himno Indie', 'Indie Anthem', [3, 0, 4, 5], 'Indie Pop', 'Indie Pop'],
+  ['neo_soul_walk', 'Neo-Soul Descendente', 'Descending Neo-Soul', [3, 2, 1, 0], 'Neo-Soul', 'Neo-Soul'],
+  ['urban_bounce', 'Rebote Urbano', 'Urban Bounce', [0, 6, 5, 6], 'Urbano / Trap', 'Urban / Trap'],
+  ['latin_flow', 'Flow Latino', 'Latin Flow', [0, 4, 5, 2], 'Reggaeton / Pop', 'Reggaeton / Pop'],
+  ['dark_vamp', 'Vampiro Oscuro', 'Dark Vamp', [0, 6], 'Trap / Drill', 'Trap / Drill'],
+  ['dream_pop', 'Dream Pop', 'Dream Pop', [3, 4, 0, 5], 'Indie / Dream Pop', 'Indie / Dream Pop'],
+  ['emotional_rnb', 'R&B Emotivo', 'Emotional R&B', [1, 4, 0, 5], 'R&B / Soul', 'R&B / Soul'],
+  ['afro_groove', 'Groove Afro', 'Afro Groove', [0, 3, 4, 3], 'Afrobeats', 'Afrobeats'],
+  ['house_lift', 'Subida House', 'House Lift', [5, 3, 4, 2], 'House / Club', 'House / Club'],
+  ['nostalgic_rise', 'Ascenso Nostálgico', 'Nostalgic Rise', [0, 2, 3, 4], 'Balada / Indie', 'Ballad / Indie'],
+  ['trap_climb', 'Escalera Trap', 'Trap Climb', [0, 5, 3, 6], 'Trap Melódico', 'Melodic Trap'],
+  ['chill_loop', 'Loop Chill 2 Acordes', 'Chill 2-Chord Loop', [3, 0], 'Lo-Fi / Indie', 'Lo-Fi / Indie'],
+  ['urban_minor_cadence', 'Cadencia Nocturna', 'Midnight Cadence', [0, 6, 3, 4], 'Urbano / R&B', 'Urban / R&B'],
+  ['synth_drive', 'Pulso Synthwave', 'Synthwave Drive', [5, 6, 0, 4], 'Electrónica', 'Electronic'],
+  ['pachelbel', 'Canon Clásico', 'Classic Canon', [0, 4, 5, 2, 3, 0, 3, 4], 'Clásica / Pop', 'Classical / Pop']
 ].map(([id, nameEs, nameEn, degrees, genreEs, genreEn]) => Object.freeze({
   id, nameEs, nameEn, roman: degrees.map(degree => ROMAN_DEGREES[degree]).join(' - '),
   degrees: Object.freeze(degrees), genreEs, genreEn

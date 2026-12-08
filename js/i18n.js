@@ -271,7 +271,7 @@ const messages = {
     'Tap the treble clef 𝄞, turn on the microphone and allow access. Sing or play for up to 20 seconds. The heat map shows how often each note occurs, from red (minimal presence) to green (dominant). Apply the estimated major or minor key with one tap.'
   ],
   'tutorial.4.title': ['Progresiones populares', 'Popular progressions'],
-  'tutorial.4.body': ['Elige una de las 16 progresiones con ▲ y ▼ y pulsa ▶. Si tocas en modo Acordes, el teclado cambia a Melodía y sube a +1 si estaba en 0 o más abajo. En CONFIG puedes ajustar la octava de la progresión.', 'Choose one of 16 progressions with ▲ and ▼, then press ▶. Play a key in Chord mode to switch to Melody and move to +1 if you were at 0 or below. Adjust the progression octave in Settings.'],
+  'tutorial.4.body': ['Elige una de las 32 progresiones con ▲ y ▼ y pulsa ▶. Si tocas en modo Acordes, el teclado cambia a Melodía y sube a +1 si estaba en 0 o más abajo. En CONFIG puedes ajustar la octava de la progresión.', 'Choose one of 32 progressions with ▲ and ▼, then press ▶. Play a key in Chord mode to switch to Melody and move to +1 if you were at 0 or below. Adjust the progression octave in Settings.'],
   'tutorial.5.title': ['Dado Mágico y panel de control', 'Magic Dice and control deck'],
   'tutorial.5.body': ['Pulsa 🎲 para generar un beat y tocar en Melodía en +1. También puedes elegir el sonido, el acompañamiento y la batería en el panel. Pulsa REC para grabar tras la precuenta 1-2-3-4.', 'Tap 🎲 to generate a beat and play in Melody mode at +1. You can also choose a sound, accompaniment and drums on the deck. Press REC to record after the 1-2-3-4 count-in.'],
   'tutorial.6.title': ['Banco, configuración y canciones', 'Bank, settings and songs'],
