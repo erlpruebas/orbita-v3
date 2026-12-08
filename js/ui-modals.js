@@ -330,9 +330,8 @@ export function renderConfigModalList() {
   listEl.innerHTML = '';
 
   catalog.forEach((item) => {
-    const slotIdx = selectedList.indexOf(item.id);
-    const isSelected = slotIdx !== -1;
-    const slotNumber = isSelected ? (slotIdx + 1) : '';
+    const slotNumbers = selectedList.flatMap((id, index) => id === item.id ? [index + 1] : []).join('·');
+    const isSelected = Boolean(slotNumbers);
     const isPreviewing = previewingId === `${activeConfigTab}_${item.id}`;
 
     const row = document.createElement('div');
@@ -341,8 +340,8 @@ export function renderConfigModalList() {
     const slotBtn = document.createElement('button');
     slotBtn.type = 'button';
     slotBtn.className = 'bank-slot-btn';
-    slotBtn.textContent = isSelected ? String(slotNumber) : '·';
-    slotBtn.title = isSelected ? t('bank.releaseSlot', lang, { number: slotNumber }) : t('bank.assignSlot', lang);
+    slotBtn.textContent = slotNumbers || '·';
+    slotBtn.title = isSelected ? t('bank.releaseSlot', lang, { number: slotNumbers }) : t('bank.assignSlot', lang);
 
     const toggleSelection = () => {
       ensureAudioUnlocked();
@@ -350,18 +349,16 @@ export function renderConfigModalList() {
       const sourceArr = activeConfigTab === 'sounds'
         ? stateNow.selectedSounds
         : (activeConfigTab === 'accomp' ? stateNow.selectedAccompaniments : stateNow.selectedDrums);
-      const curList = [...sourceArr];
+      const curList = [...new Set(sourceArr)];
       const existingIdx = curList.indexOf(item.id);
 
       if (existingIdx !== -1) {
-        if (curList.length <= 1) return;
-        curList.splice(existingIdx, 1);
+        if (sourceArr.length <= 1) return;
+        if (curList.length > 1) curList.splice(existingIdx, 1);
+      } else if (curList.length >= 9) {
+        curList[8] = item.id;
       } else {
-        if (curList.length >= 9) {
-          curList[8] = item.id;
-        } else {
-          curList.push(item.id);
-        }
+        curList.push(item.id);
       }
 
       if (activeConfigTab === 'sounds') {

@@ -122,7 +122,7 @@ function advanceAudibleStep(now) {
  */
 export function getTransportSnapshot() {
   if (!running) {
-    return { running: false, currentStep: 0, stepElapsedSec: 0 };
+    return { running: false, currentStep: 0, stepElapsedSec: 0, upcomingSteps: [] };
   }
   const now = ensureAudioUnlocked().currentTime;
   advanceAudibleStep(now);
@@ -130,7 +130,8 @@ export function getTransportSnapshot() {
     running: true,
     currentStep: audibleStep.absStepIndex % 16,
     absStepIndex: audibleStep.absStepIndex,
-    stepElapsedSec: Math.max(0, now - audibleStep.time)
+    stepElapsedSec: Math.max(0, now - audibleStep.time),
+    upcomingSteps: upcomingSteps.filter(s => s.time > now).map(s => ({ absStepIndex: s.absStepIndex, time: s.time }))
   };
 }
 

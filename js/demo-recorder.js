@@ -578,7 +578,8 @@ function buildTwoTrackMixGraph(ctx, destNode, settings, hasBackingTrack = false)
   const voiceInputGain = ctx.createGain();
   voiceInputGain.gain.setValueAtTime(safeParam(settings.voiceVol ?? 1.15, 0, 2.5), now);
   const filter = getVoiceFilterPreset(settings.voiceFilter);
-  const [highpass, highpass2] = [-5.33, 2.32].map(q => {
+  const butterworthStageQ = [-5.33, 2.32];
+  const [highpass, highpass2] = butterworthStageQ.map(q => {
     const stage = ctx.createBiquadFilter();
     stage.type = 'highpass';
     stage.frequency.setValueAtTime(filter.highpassHz, now);
@@ -593,15 +594,20 @@ function buildTwoTrackMixGraph(ctx, destNode, settings, hasBackingTrack = false)
   presence.type = 'peaking';
   presence.frequency.setValueAtTime(3300, now);
   presence.gain.setValueAtTime(filter.presenceDb, now);
-  const lowpass = ctx.createBiquadFilter();
-  lowpass.type = 'lowpass';
-  lowpass.frequency.setValueAtTime(filter.lowpassHz, now);
+  const [lowpass, lowpass2] = butterworthStageQ.map(q => {
+    const stage = ctx.createBiquadFilter();
+    stage.type = 'lowpass';
+    stage.frequency.setValueAtTime(filter.lowpassHz, now);
+    stage.Q.setValueAtTime(q, now);
+    return stage;
+  });
   const voiceEq = ctx.createGain();
   const voiceBypass = ctx.createGain();
   const postEq = ctx.createGain();
   voiceEq.gain.setValueAtTime(filter.noiseStrength ? 1 : 0, now);
   voiceBypass.gain.setValueAtTime(filter.noiseStrength ? 0 : 1, now);
-  voiceInputGain.connect(highpass).connect(highpass2).connect(deMud).connect(presence).connect(lowpass).connect(voiceEq).connect(postEq);
+  voiceInputGain.connect(highpass).connect(highpass2).connect(deMud).connect(presence)
+    .connect(lowpass).connect(lowpass2).connect(voiceEq).connect(postEq);
   voiceInputGain.connect(voiceBypass).connect(postEq);
 
   // --- CHORUS ESTÉREO (0..3) ---
@@ -697,6 +703,7 @@ function buildTwoTrackMixGraph(ctx, destNode, settings, hasBackingTrack = false)
       deMud.gain.setTargetAtTime(f.deMudDb, t, 0.02);
       presence.gain.setTargetAtTime(f.presenceDb, t, 0.02);
       lowpass.frequency.setTargetAtTime(f.lowpassHz, t, 0.02);
+      lowpass2.frequency.setTargetAtTime(f.lowpassHz, t, 0.02);
       voiceEq.gain.setTargetAtTime(f.noiseStrength ? 1 : 0, t, 0.02);
       voiceBypass.gain.setTargetAtTime(f.noiseStrength ? 0 : 1, t, 0.02);
 

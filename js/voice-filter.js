@@ -1,8 +1,8 @@
 const VOICE_FILTER_PRESETS = [
-  { bleedStrength: 0, noiseStrength: 0, minGain: 1, roomDecay: 0, highpassHz: 40, deMudDb: 0, presenceDb: 0, lowpassHz: 20000 },
-  { bleedStrength: 0.75, noiseStrength: 0.55, minGain: 0.28, roomDecay: 0.45, highpassHz: 95, deMudDb: -2, presenceDb: 1.5, lowpassHz: 15000 },
-  { bleedStrength: 1.35, noiseStrength: 0.90, minGain: 0.11, roomDecay: 0.55, highpassHz: 135, deMudDb: -3.5, presenceDb: 2.8, lowpassHz: 12000 },
-  { bleedStrength: 2.15, noiseStrength: 1.25, minGain: 0.035, roomDecay: 0.65, highpassHz: 175, deMudDb: -5, presenceDb: 4, lowpassHz: 9500 }
+  { bleedStrength: 0, noiseStrength: 0, minGain: 1, roomDecay: 0, highpassHz: 40, deMudDb: 0, presenceDb: 0, lowpassHz: 20000, highBleedBoost: 1 },
+  { bleedStrength: 1.0, noiseStrength: 0.70, minGain: 0.20, roomDecay: 0.48, highpassHz: 95, deMudDb: -2, presenceDb: 1.0, lowpassHz: 7500, highBleedBoost: 1.6 },
+  { bleedStrength: 1.85, noiseStrength: 1.10, minGain: 0.06, roomDecay: 0.58, highpassHz: 135, deMudDb: -3.5, presenceDb: 0.5, lowpassHz: 4800, highBleedBoost: 2.8 },
+  { bleedStrength: 3.10, noiseStrength: 1.65, minGain: 0.015, roomDecay: 0.68, highpassHz: 175, deMudDb: -5, presenceDb: 0, lowpassHz: 3100, highBleedBoost: 4.8 }
 ];
 
 export function getVoiceFilterPreset(level) {
@@ -193,9 +193,16 @@ export function buildFilteredVoiceSamples(rawVoiceSamples, musicSamples, sampleR
 
   const transfer = new Float64Array(bins);
   const noise = new Float64Array(bins);
+  const bleedBoost = new Float64Array(bins);
+  const lowpassGain = new Float64Array(bins);
   for (let k = 0; k < bins; k++) {
     transfer[k] = readPowerPercentile(ratioHistogram, k, ratioCounts[k], 0.20);
     noise[k] = readPowerPercentile(noiseHistogram, k, noiseCount, 0.15);
+    const freqHz = k * sampleRate / size;
+    const blend = Math.max(0, Math.min(1, (freqHz - 2600) / (6000 - 2600)));
+    const smoothBlend = blend ** 2 * (3 - 2 * blend);
+    bleedBoost[k] = 1 + (preset.highBleedBoost - 1) * smoothBlend;
+    lowpassGain[k] = 1 / (1 + (freqHz / preset.lowpassHz) ** 4);
   }
   const bleed = transfer.map((power, k) => {
     if (!ratioCounts[k]) return 0;
@@ -214,14 +221,15 @@ export function buildFilteredVoiceSamples(rawVoiceSamples, musicSamples, sampleR
   for (let start = firstFrame; start < length; start += hop) {
     analyse(start);
     for (let k = 0; k < bins; k++) {
-      const unwanted = preset.bleedStrength * bleed[k] * musicRoom[k] + preset.noiseStrength * noise[k];
+      const unwanted = (preset.bleedStrength * bleed[k] * musicRoom[k] + preset.noiseStrength * noise[k]) * bleedBoost[k];
       const cleanPower = Math.max(0, voicePower[k] - unwanted);
       gains[k] = cleanPower / (cleanPower + unwanted + 1e-12);
     }
     for (let k = 0; k < bins; k++) {
       const smoothed = smoothBand(gains, k, lastBin);
-      const gain = Math.max(preset.minGain, Math.min(1, 0.8 * smoothed + 0.2 * previousGains[k]));
-      previousGains[k] = gain;
+      const subtractionGain = Math.max(preset.minGain, Math.min(1, 0.8 * smoothed + 0.2 * previousGains[k]));
+      previousGains[k] = subtractionGain;
+      const gain = subtractionGain * lowpassGain[k];
       voiceReal[k] *= gain;
       voiceImag[k] *= gain;
       if (k > 0 && k < lastBin) {

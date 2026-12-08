@@ -7,8 +7,8 @@ import { delimiter, isAbsolute, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
-import { buildPatternGrid } from '../js/accompaniment.js';
-import { CUSTOM_SCALE_PRESETS, getDiatonicDegrees } from '../js/theory.js';
+import { ACCOMPANIMENT_PATTERNS, buildPatternGrid } from '../js/accompaniment.js';
+import { CUSTOM_SCALE_PRESETS, getDegreeTriggerNotes, getDiatonicDegrees } from '../js/theory.js';
 
 const sampleRate = 48000;
 const flagshipIds = Array.from({ length: 9 }, (_, id) => id);
@@ -403,32 +403,65 @@ function fourBars(label, kind, settings, extra = {}) {
   return { label, kind, start, end, step, seconds: end + 0.9, settings, ...extra };
 }
 
-test('la novena solo se añade cuando el grado siguiente está a un tono', () => {
-  assert.deepEqual(buildPatternGrid(2, getDiatonicDegrees(0, 'M')[2])[0].notes, [52, 64, 67, 71, 74]);
-  assert.deepEqual(buildPatternGrid(2, getDiatonicDegrees(9, 'm')[1])[0].notes, [59, 71, 74, 77, 81]);
+test('los 50 patrones usan notas de la tríada en acordes y de la escala en frases melódicas', () => {
   const custom = [
     ...CUSTOM_SCALE_PRESETS.map(({ degrees }) => degrees),
     [0, 7, 4, 5, 9, 11, 0].map(semitones => ({ semitones, quality: 'M' })),
-    [0, 0, 1, 0, 2, 0, 0].map(semitones => ({ semitones, quality: 'm' }))
+    [0, 0, 1, 0, 2, 0, 0].map(semitones => ({ semitones, quality: 'm' })),
+    Array.from({ length: 7 }, () => ({ semitones: 0, quality: 'M' }))
   ];
-  for (let root = 0; root < 12; root++) {
-    for (const [mode, definition] of [['M'], ['m'], ...custom.map(scale => ['custom', scale])]) {
-      const degrees = getDiatonicDegrees(root, mode, 0, definition);
-      const scale = new Set(degrees.map(degree => degree.pitchClass));
+  for (let rootSemitone = 0; rootSemitone < 12; rootSemitone++) {
+    for (const [scaleMode, customScale] of [['M'], ['m'], ...custom.map(scale => ['custom', scale])]) {
+      const degrees = getDiatonicDegrees(rootSemitone, scaleMode, 0, customScale);
+      assert.equal(degrees.length, 7);
       for (const degree of degrees) {
-        const nextInterval = Math.min(...[...scale].map(pc => (pc - degree.pitchClass + 12) % 12 || 12));
-        for (const [pattern, ninthStep] of [[2, 0], [8, 5]]) {
+        const { rootMidi, triadMidi, scalePitchClasses } = degree;
+        const scale = new Set(scalePitchClasses);
+        const triad = new Set(triadMidi.map(note => note % 12));
+        const voicingNotes = new Set(triadMidi.flatMap(note => [note - 12, note, note + 12]));
+        assert.deepEqual(triadMidi.map(note => note - rootMidi), [0, degree.quality === 'M' ? 4 : 3, 7]);
+
+        const melodyNotes = getDegreeTriggerNotes(degree.degreeIndex, {
+          rootSemitone, scaleMode, customScale, octaveOffset: 0, playMode: 'melody'
+        });
+        assert.deepEqual(melodyNotes, [rootMidi]);
+        assert.ok(scale.has(melodyNotes[0] % 12));
+
+        for (const { id } of ACCOMPANIMENT_PATTERNS) {
           for (let bar = 0; bar < 4; bar++) {
-            const grid = buildPatternGrid(pattern, degree, bar);
-            assert.equal(grid[ninthStep].notes.includes(degree.rootMidi + 14), nextInterval === 2);
-            for (const event of grid.filter(Boolean)) {
-              assert.ok(event.notes.every(note => scale.has(note % 12)), `${mode} ${root} ID ${pattern} MIDI ${event.notes}`);
+            for (const [step, event] of buildPatternGrid(id, degree, bar).entries()) {
+              if (!event) continue;
+              const { notes } = event;
+              const context = `${scaleMode} raíz ${rootSemitone} grado ${degree.roman} patrón ${id} compás ${bar} paso ${step}`;
+              if (notes.length > 1) {
+                const pitches = new Set(notes.map(note => note % 12));
+                assert.ok(notes.every(note => voicingNotes.has(note) && triad.has(note % 12)), `${context} acorde MIDI ${notes}`);
+                if (id <= 8) assert.deepEqual(pitches, triad, context);
+              } else if ((id <= 8 && notes[0] >= rootMidi) || (id >= 9 && id <= 16) || id === 27 || id === 31) {
+                assert.ok(scale.has(notes[0] % 12), `${context} melodía MIDI ${notes[0]}`);
+              }
             }
           }
         }
       }
     }
   }
+});
+
+test('las respuestas y arpegios ajustan al semitono más cercano y conservan la tríada del acorde', () => {
+  const degree = getDiatonicDegrees(0, 'M')[6];
+  const trapBar = buildPatternGrid(0, degree, 3);
+  assert.deepEqual(trapBar[6].notes, [71, 74, 78]);
+  assert.deepEqual(trapBar[13].notes, [89]); // Fa y Sol están a un semitono de Fa♯.
+  assert.deepEqual(trapBar[15].notes, [83]);
+
+  const customScale = Array.from({ length: 7 }, () => ({ semitones: 0, quality: 'M' }));
+  const [customDegree] = getDiatonicDegrees(0, 'custom', 0, customScale);
+  const pluggnbBar = buildPatternGrid(2, customDegree, 3);
+  assert.deepEqual(pluggnbBar[0].notes, [48, 60, 67, 72, 76]);
+  assert.deepEqual([12, 14, 15].map(step => pluggnbBar[step].notes[0]), [72, 84, 72]);
+  const arpeggio = buildPatternGrid(14, customDegree);
+  assert.deepEqual(arpeggio.filter(Boolean).flatMap(({ notes }) => notes), [60, 60, 72, 72, 72, 72, 72, 60]);
 });
 
 test('calibración analítica del FFT y del pico entre muestras', () => {

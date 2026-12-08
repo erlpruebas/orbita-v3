@@ -14,7 +14,7 @@ export const ACCOMPANIMENT_PATTERNS = [
   // === LOS 9 PATRONES BASE POR DEFECTO (HUECOS 1..9) ===
   { id: 0,  name: 'Trap Minimal Dark', category: 'Trap · Grave sostenido' },
   { id: 1,  name: 'Dembow Bounce', category: 'Reggaeton · Stabs sincopados' },
-  { id: 2,  name: 'Pluggnb Dream 9ª', category: 'Pluggnb · Acordes de 9ª' },
+  { id: 2,  name: 'Pluggnb Dream', category: 'Pluggnb · Acordes soñadores' },
   { id: 3,  name: 'R&B Slow Swell', category: 'R&B · Voicing abierto' },
   { id: 4,  name: 'Afro Pluck Groove', category: 'Afrobeats · Síncopa 3+3+2' },
   { id: 5,  name: 'UKG Chop Stabs', category: 'UK Garage · Contratiempo 2-step' },
@@ -28,7 +28,7 @@ export const ACCOMPANIMENT_PATTERNS = [
   { id: 11, name: 'Arpegio Semicorcheas Synth',    category: 'Arpegio · 1/16 Electrónico' },
   { id: 12, name: 'Bajo Alberti Mozart (1-5-3-5)', category: 'Clásico · Mano Izquierda Piano' },
   { id: 13, name: 'Arpegio Abierto Décimas',       category: 'Arpegio · Cinematográfico' },
-  { id: 14, name: 'Arpegio Cristal con 7ª',        category: 'Arpegio · Dreamy Maj7/m7' },
+  { id: 14, name: 'Arpegio Cristal',               category: 'Arpegio · Tríada abierta' },
   { id: 15, name: 'Arpegio Pedal Tónica',          category: 'Arpegio · Tónica Constante' },
   { id: 16, name: 'Arpegio Quintas Synthwave',     category: 'Arpegio · Poder Analógico' },
   { id: 17, name: 'Bajo Octavado Disco 70s',       category: 'Bajo · Octavas Saltarinas' },
@@ -51,7 +51,7 @@ export const ACCOMPANIMENT_PATTERNS = [
   { id: 34, name: 'Guitarra Funk Chic',            category: 'Guitarra · Rasgueo Rítmico' },
   { id: 35, name: 'Guitarra Rumba Palmas',         category: 'Guitarra · Ventilador Mediterráneo' },
   { id: 36, name: 'Guitarra Country Boom-Chick',   category: 'Guitarra · Bajo Alterno + Acorde' },
-  { id: 37, name: 'Acordes Lo-Fi Chillhop',        category: 'Urbano · Acordes Suaves con 7ª' },
+  { id: 37, name: 'Acordes Lo-Fi Chillhop',        category: 'Urbano · Tríadas cálidas' },
   { id: 38, name: 'Acordes Reggaeton Dembow',      category: 'Urbano · Sincopa Latina' },
   { id: 39, name: 'Acordes Afrobeat Lagos',        category: 'Urbano · Polirritmia Cálida' },
   { id: 40, name: 'Acordes UK Garage 2-Step',      category: 'Electrónica · Shuffle Londinense' },
@@ -82,132 +82,135 @@ export function getActiveAccompanimentPattern() {
   return getAccompanimentPatternById(patternId);
 }
 
+function snapToScale(midi, scalePitchClasses) {
+  if (!scalePitchClasses?.length) return midi;
+
+  const pitchClass = ((midi % 12) + 12) % 12;
+  if (scalePitchClasses.includes(pitchClass)) return midi;
+
+  for (let distance = 1; distance <= 6; distance++) {
+    if (scalePitchClasses.includes((pitchClass + 12 - distance) % 12)) return midi - distance;
+    if (scalePitchClasses.includes((pitchClass + distance) % 12)) return midi + distance;
+  }
+  return midi;
+}
+
 /**
  * Construye la rejilla de 16 pasos (compás 4/4) para cualquiera de los 50 patrones (`patternId` 0..49)
  */
 export function buildPatternGrid(patternId, deg, barInCycle = 0) {
   const pid = Number(patternId) || 0;
-  const [n1, third, fifth] = deg.triadMidi;
-  const scale = deg.scalePitchClasses;
-  const inScale = note => scale?.includes(((note % 12) + 12) % 12);
-  const diatonicVoicings = scale && (pid === 2 || pid === 8);
-  // Una escala personalizada puede omitir grados del acorde o asignarle una cualidad prestada.
-  const chordTone = (preferred, ...alternatives) => diatonicVoicings
-    ? [preferred, ...alternatives].find(inScale) ?? n1
-    : preferred;
-  const n3 = chordTone(third, n1 + 3, n1 + 4);
-  const n5 = chordTone(fifth, n1 + 6, n1 + 8);
-  const n7 = chordTone(deg.seventhMidi, n1 + 10, n1 + 11);
+  const [n1, n3, n5] = deg.triadMidi;
   const bass1 = n1 - 12;
   const bass3 = n3 - 12;
   const bass5 = n5 - 12;
   const high1 = n1 + 12;
   const high3 = n3 + 12;
+  const high5 = n5 + 12;
+  const triad = [n1, n3, n5];
+  const openTriad = [n1, n5, high1, high3];
 
   const grid = new Array(16).fill(null);
-  const high5 = n5 + 12;
-  const seventh = [...new Set([n1, n3, n5, n7])];
-  const ninth = inScale(n1 + 14) && !inScale(n1 + 13)
-    ? [...new Set([n1, n3, n7, n1 + 14])]
-    : seventh;
-  const open = [...new Set([n1, n5, n7, high3])];
   const isResponseBar = barInCycle === 1 || barInCycle === 3;
   const add = (step, notes, durSteps, vel, spreadSec = 0) => {
     grid[step] = { notes, durSteps, vel, spreadSec };
+  };
+  const addMelody = (step, note, durSteps, vel) => {
+    add(step, [snapToScale(note, deg.scalePitchClasses)], durSteps, vel);
   };
 
   switch (pid) {
     case 0: // Trap Minimal Dark
       add(0, [bass1], 11.3, 0.95);
-      add(6, [n1, n3, n7], 1.35, 0.68);
+      add(6, triad, 1.35, 0.68);
       if (isResponseBar) {
-        add(13, [barInCycle === 1 ? high3 : high5], 0.85, 0.60);
-        add(15, [high1], 0.65, 0.55);
+        addMelody(13, barInCycle === 1 ? high3 : high5, 0.85, 0.60);
+        addMelody(15, high1, 0.65, 0.55);
       }
       break;
 
     case 1: // Dembow Bounce
       add(0, [bass1], 2.5, 0.95);
-      add(3, [n3, n5, n7], 0.8, 0.76);
+      add(3, [n3, n5, high1], 0.8, 0.76);
       add(6, [bass5], 1.6, 0.86);
       add(8, [bass1], 2.3, 0.90);
-      add(11, [n1, n3, n7], 0.85, 0.72);
+      add(11, triad, 0.85, 0.72);
       add(14, [bass1], 0.9, 0.82);
-      if (barInCycle === 3) add(15, [high3], 0.6, 0.60);
+      if (barInCycle === 3) addMelody(15, high3, 0.6, 0.60);
       break;
 
-    case 2: // Pluggnb Dream 9ª
-      add(0, [bass1, ...ninth], 6.8, 0.82, 0.012);
-      add(8, [bass5, ...seventh], 5.3, 0.75, 0.010);
+    case 2: // Pluggnb Dream
+      add(0, [bass1, ...openTriad], 6.8, 0.82, 0.012);
+      add(8, [bass5, ...triad], 5.3, 0.75, 0.010);
       if (barInCycle === 3) {
-        add(12, [high1], 1.0, 0.60);
-        add(14, [high5], 0.8, 0.62);
-        add(15, [high3], 0.62, 0.55);
+        addMelody(12, high1, 1.0, 0.60);
+        addMelody(14, high5, 0.8, 0.62);
+        addMelody(15, high3, 0.62, 0.55);
       }
       break;
 
     case 3: // R&B Slow Swell
-      add(0, [bass1, ...open], 8.8, 0.76, 0.015);
-      add(9, [bass5, n3, n7], 4.8, 0.68, 0.012);
+      add(0, [bass1, ...openTriad], 8.8, 0.76, 0.015);
+      add(9, [bass5, ...triad], 4.8, 0.68, 0.012);
       if (isResponseBar) {
-        add(11, [high5], 1.2, 0.57);
-        add(13, [high3], 1.0, 0.58);
-        add(15, [high1], 0.65, 0.53);
+        addMelody(11, high5, 1.2, 0.57);
+        addMelody(13, high3, 1.0, 0.58);
+        addMelody(15, high1, 0.65, 0.53);
       }
       break;
 
     case 4: // Afro Pluck Groove
       for (const step of [0, 3, 6, 8, 11, 14]) {
-        add(step, step % 8 === 0 ? [bass1, n3, n5] : [n3, n5, n7], 0.95,
+        add(step, step % 8 === 0 ? [bass1, n3, n5] : [n3, n5, high1], 0.95,
           step % 8 === 0 ? 0.90 : 0.73, 0.004);
       }
       add(5, [bass5], 0.85, 0.78);
-      add(10, [high1], 0.85, 0.63);
-      add(13, [isResponseBar ? high5 : high3], 0.75, 0.64);
-      if (barInCycle === 3) add(15, [high1], 0.6, 0.57);
+      addMelody(10, high1, 0.85, 0.63);
+      addMelody(13, isResponseBar ? high5 : high3, 0.75, 0.64);
+      if (barInCycle === 3) addMelody(15, high1, 0.6, 0.57);
       break;
 
     case 5: // UKG Chop Stabs
       add(0, [bass1], 1.9, 0.94);
-      add(2, seventh, 0.8, 0.76, 0.005);
+      add(2, triad, 0.8, 0.76, 0.005);
       add(3, [n1], 0.8, 0.85);
-      add(7, [n3, n5, n7], 0.8, 0.73, 0.005);
+      add(7, [n3, n5, high1], 0.8, 0.73, 0.005);
       add(8, [bass1], 1.8, 0.90);
       add(10, [n1], 1.0, 0.84);
-      add(11, seventh, 0.8, 0.75, 0.005);
+      add(11, [n1, n3, n5, high1], 0.8, 0.75, 0.005);
       add(14, [bass5], 0.8, 0.79);
-      if (isResponseBar) add(15, [barInCycle === 1 ? high3 : high1], 0.62, 0.63);
+      if (isResponseBar) addMelody(15, barInCycle === 1 ? high3 : high1, 0.62, 0.63);
       break;
 
     case 6: // Indie Chorus Band
       for (let step = 0; step < 16; step += 2) {
         const onBeat = step % 4 === 0;
         const bass = step === 4 || step === 12 ? bass5 : bass1;
-        add(step, onBeat ? [bass, n1, n3, n5] : [n3, n5, n7], onBeat ? 1.7 : 1.35,
+        add(step, onBeat ? [bass, ...triad] : [n3, n5, high1], onBeat ? 1.7 : 1.35,
           onBeat ? 0.85 : 0.69, 0.007);
       }
       if (isResponseBar) {
-        add(11, [high1], 1.1, 0.64);
-        add(13, [high3], 0.9, 0.62);
-        add(15, [barInCycle === 1 ? high5 : high1], 0.65, 0.60);
+        addMelody(11, high1, 1.1, 0.64);
+        addMelody(13, high3, 0.9, 0.62);
+        addMelody(15, barInCycle === 1 ? high5 : high1, 0.65, 0.60);
       }
       break;
 
     case 7: // Club Sidechain Pulse
       for (const step of [0, 4, 8, 12]) {
-        add(step, [step === 12 ? bass5 : bass1, ...seventh], 2.75, 0.83, 0.004);
+        add(step, [step === 12 ? bass5 : bass1, ...triad], 2.75, 0.83, 0.004);
       }
-      add(6, [high1], 1.15, 0.65);
-      add(10, [high5], 1.25, 0.67);
-      add(14, [isResponseBar ? high3 : high1], 1.1, 0.61);
-      if (barInCycle === 3) add(15, [high1], 0.6, 0.57);
+      addMelody(6, high1, 1.15, 0.65);
+      addMelody(10, high5, 1.25, 0.67);
+      addMelody(14, isResponseBar ? high3 : high1, 1.1, 0.61);
+      if (barInCycle === 3) addMelody(15, high1, 0.6, 0.57);
       break;
 
     case 8: { // Full Beat Arreglo
-      add(0, [bass1, ...seventh], 2.6, 0.87, 0.006);
+      add(0, [bass1, ...triad], 2.6, 0.87, 0.006);
       add(3, [bass5], 1.2, 0.82);
-      add(5, ninth, 1.9, 0.75, 0.009);
-      add(8, [bass1, ...open], 2.7, 0.81, 0.007);
+      add(5, openTriad, 1.9, 0.75, 0.009);
+      add(8, [bass1, n1, n3, n5, high1], 2.7, 0.81, 0.007);
       add(11, [bass1], 1.3, 0.78);
       const phrase = [
         [high1, high3, high5],
@@ -215,64 +218,64 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
         [high3, high5, high3],
         [high5, high3, high1]
       ][barInCycle] ?? [high1, high3, high5];
-      add(7, [phrase[0]], 0.75, 0.62);
-      add(barInCycle === 3 ? 12 : 13, [phrase[1]], 0.9, 0.64);
-      add(15, [phrase[2]], 0.65, 0.61);
+      addMelody(7, phrase[0], 0.75, 0.62);
+      addMelody(barInCycle === 3 ? 12 : 13, phrase[1], 0.9, 0.64);
+      addMelody(15, phrase[2], 0.65, 0.61);
       break;
     }
 
     case 9: // 10: Arpegio Ascendente (1-3-5-8)
       [n1, n3, n5, high1, n1, n3, n5, high1].forEach((note, i) => {
-        grid[i * 2] = { notes: [note], durSteps: 1.75, vel: i % 4 === 0 ? 0.95 : 0.84, spreadSec: 0 };
+        addMelody(i * 2, note, 1.75, i % 4 === 0 ? 0.95 : 0.84);
       });
       break;
 
     case 10: // 11: Arpegio Descendente (8-5-3-1)
       [high1, n5, n3, n1, high1, n5, n3, n1].forEach((note, i) => {
-        grid[i * 2] = { notes: [note], durSteps: 1.75, vel: i % 4 === 0 ? 0.95 : 0.84, spreadSec: 0 };
+        addMelody(i * 2, note, 1.75, i % 4 === 0 ? 0.95 : 0.84);
       });
       break;
 
     case 11: // 12: Arpegio Semicorcheas Synth
       for (let s = 0; s < 16; s++) {
         const seq = [n1, n3, n5, high1];
-        grid[s] = { notes: [seq[s % 4]], durSteps: 0.9, vel: s % 4 === 0 ? 0.95 : 0.78, spreadSec: 0 };
+        addMelody(s, seq[s % 4], 0.9, s % 4 === 0 ? 0.95 : 0.78);
       }
       break;
 
     case 12: // 13: Bajo Alberti Mozart (1-5-3-5)
       for (let base of [0, 8]) {
-        grid[base + 0] = { notes: [n1], durSteps: 1.75, vel: 0.94, spreadSec: 0 };
-        grid[base + 2] = { notes: [n5], durSteps: 1.75, vel: 0.82, spreadSec: 0 };
-        grid[base + 4] = { notes: [n3], durSteps: 1.75, vel: 0.88, spreadSec: 0 };
-        grid[base + 6] = { notes: [n5], durSteps: 1.75, vel: 0.82, spreadSec: 0 };
+        addMelody(base, n1, 1.75, 0.94);
+        addMelody(base + 2, n5, 1.75, 0.82);
+        addMelody(base + 4, n3, 1.75, 0.88);
+        addMelody(base + 6, n5, 1.75, 0.82);
       }
       break;
 
     case 13: // 14: Arpegio Abierto Décimas (1 - 5 - 10ª - 5)
       for (let base of [0, 8]) {
-        grid[base + 0] = { notes: [bass1], durSteps: 1.8, vel: 0.96, spreadSec: 0 };
-        grid[base + 2] = { notes: [n5 - 12], durSteps: 1.8, vel: 0.84, spreadSec: 0 };
-        grid[base + 4] = { notes: [n3], durSteps: 1.8, vel: 0.92, spreadSec: 0 };
-        grid[base + 6] = { notes: [n5 - 12], durSteps: 1.8, vel: 0.82, spreadSec: 0 };
+        addMelody(base, bass1, 1.8, 0.96);
+        addMelody(base + 2, bass5, 1.8, 0.84);
+        addMelody(base + 4, n3, 1.8, 0.92);
+        addMelody(base + 6, bass5, 1.8, 0.82);
       }
       break;
 
-    case 14: // 15: Arpegio Cristal con 7ª
-      [n1, n3, n5, n7, high1, n7, n5, n3].forEach((note, i) => {
-        grid[i * 2] = { notes: [note], durSteps: 1.8, vel: i === 0 ? 0.95 : 0.84, spreadSec: 0 };
+    case 14: // 15: Arpegio Cristal
+      [n1, n3, n5, high1, high3, high1, n5, n3].forEach((note, i) => {
+        addMelody(i * 2, note, 1.8, i === 0 ? 0.95 : 0.84);
       });
       break;
 
     case 15: // 16: Arpegio Pedal Tónica
       [n1, n3, n1, n5, n1, high1, n1, n5].forEach((note, i) => {
-        grid[i * 2] = { notes: [note], durSteps: 1.75, vel: i % 2 === 0 ? 0.82 : 0.94, spreadSec: 0 };
+        addMelody(i * 2, note, 1.75, i % 2 === 0 ? 0.82 : 0.94);
       });
       break;
 
     case 16: // 17: Arpegio Quintas Synthwave
       [bass1, bass5, n1, n5, bass1, bass5, n1, n5].forEach((note, i) => {
-        grid[i * 2] = { notes: [note], durSteps: 1.75, vel: 0.90, spreadSec: 0 };
+        addMelody(i * 2, note, 1.75, 0.90);
       });
       break;
 
@@ -361,10 +364,10 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
     case 27: // 28: Piano Salsa Montuno
       grid[0]  = { notes: [bass1, n1],  durSteps: 1.8, vel: 0.94, spreadSec: 0 };
       grid[2]  = { notes: [n3, n5],     durSteps: 1.8, vel: 0.86, spreadSec: 0 };
-      grid[4]  = { notes: [high1],      durSteps: 1.8, vel: 0.90, spreadSec: 0 };
+      addMelody(4, high1, 1.8, 0.90);
       grid[7]  = { notes: [bass5, n1],  durSteps: 1.8, vel: 0.92, spreadSec: 0 };
       grid[9]  = { notes: [n3, n5],     durSteps: 1.8, vel: 0.86, spreadSec: 0 };
-      grid[11] = { notes: [high1],      durSteps: 1.8, vel: 0.90, spreadSec: 0 };
+      addMelody(11, high1, 1.8, 0.90);
       grid[13] = { notes: [n3, n5],     durSteps: 1.8, vel: 0.86, spreadSec: 0 };
       grid[15] = { notes: [n1],         durSteps: 0.9, vel: 0.88, spreadSec: 0 };
       break;
@@ -374,7 +377,7 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
       grid[4]  = { notes: [n1, n3, n5],     durSteps: 1.8, vel: 0.84, spreadSec: 0.010 };
       grid[6]  = { notes: [n1, n3, n5],     durSteps: 1.8, vel: 0.80, spreadSec: 0.010 };
       grid[8]  = { notes: [bass5],          durSteps: 3.6, vel: 0.90, spreadSec: 0 };
-      grid[12] = { notes: [n1, n3, n5, n7], durSteps: 3.4, vel: 0.86, spreadSec: 0.012 };
+      grid[12] = { notes: [n1, n3, n5, high1], durSteps: 3.4, vel: 0.86, spreadSec: 0.012 };
       break;
 
     case 29: // 30: Piano Cha-Cha-Chá
@@ -386,22 +389,22 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
       break;
 
     case 30: // 31: Piano Jazz Swing Comp
-      grid[0]  = { notes: [bass1, n1, n3, n7], durSteps: 2.5, vel: 0.92, spreadSec: 0.008 };
+      grid[0]  = { notes: [bass1, n1, n3, n5], durSteps: 2.5, vel: 0.92, spreadSec: 0.008 };
       grid[4]  = { notes: [bass3],             durSteps: 3.2, vel: 0.86, spreadSec: 0 };
-      grid[7]  = { notes: [n3, n5, n7],        durSteps: 2.2, vel: 0.85, spreadSec: 0.006 };
-      grid[12] = { notes: [bass5, n1, n3, n7], durSteps: 2.5, vel: 0.90, spreadSec: 0.008 };
+      grid[7]  = { notes: [n3, n5, high1],     durSteps: 2.2, vel: 0.85, spreadSec: 0.006 };
+      grid[12] = { notes: [bass5, n1, n3, n5], durSteps: 2.5, vel: 0.90, spreadSec: 0.008 };
       grid[15] = { notes: [n3, n5],            durSteps: 0.9, vel: 0.78, spreadSec: 0 };
       break;
 
     case 31: // 32: Guitarra Folk Fingerpicking
-      grid[0]  = { notes: [bass1], durSteps: 1.8, vel: 0.96, spreadSec: 0 };
-      grid[2]  = { notes: [n3],    durSteps: 1.8, vel: 0.82, spreadSec: 0 };
-      grid[4]  = { notes: [bass5], durSteps: 1.8, vel: 0.90, spreadSec: 0 };
-      grid[6]  = { notes: [n5],    durSteps: 1.8, vel: 0.84, spreadSec: 0 };
-      grid[8]  = { notes: [bass1], durSteps: 1.8, vel: 0.94, spreadSec: 0 };
-      grid[10] = { notes: [high1], durSteps: 1.8, vel: 0.86, spreadSec: 0 };
-      grid[12] = { notes: [bass5], durSteps: 1.8, vel: 0.88, spreadSec: 0 };
-      grid[14] = { notes: [n3],    durSteps: 1.8, vel: 0.82, spreadSec: 0 };
+      addMelody(0, bass1, 1.8, 0.96);
+      addMelody(2, n3, 1.8, 0.82);
+      addMelody(4, bass5, 1.8, 0.90);
+      addMelody(6, n5, 1.8, 0.84);
+      addMelody(8, bass1, 1.8, 0.94);
+      addMelody(10, high1, 1.8, 0.86);
+      addMelody(12, bass5, 1.8, 0.88);
+      addMelody(14, n3, 1.8, 0.82);
       break;
 
     case 32: // 33: Guitarra Reggae Skank (Golpe en 2 y 4)
@@ -445,9 +448,9 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
       break;
 
     case 37: // 38: Acordes Lo-Fi Chillhop
-      grid[0]  = { notes: [bass1, n1, n3, n5, n7], durSteps: 5.5, vel: 0.90, spreadSec: 0.015 };
-      grid[7]  = { notes: [n1, n3, n7],            durSteps: 2.8, vel: 0.78, spreadSec: 0.012 };
-      grid[12] = { notes: [bass5, n1, n3, n5],     durSteps: 3.5, vel: 0.84, spreadSec: 0.014 };
+      grid[0]  = { notes: [bass1, n1, n3, n5, high1], durSteps: 5.5, vel: 0.90, spreadSec: 0.015 };
+      grid[7]  = { notes: openTriad,                 durSteps: 2.8, vel: 0.78, spreadSec: 0.012 };
+      grid[12] = { notes: [bass5, n1, n3, n5],        durSteps: 3.5, vel: 0.84, spreadSec: 0.014 };
       break;
 
     case 38: // 39: Acordes Reggaeton Dembow
@@ -470,16 +473,16 @@ export function buildPatternGrid(patternId, deg, barInCycle = 0) {
 
     case 40: // 41: Acordes UK Garage 2-Step
       grid[0]  = { notes: [bass1, n1, n3, n5], durSteps: 2.2, vel: 0.95, spreadSec: 0 };
-      grid[4]  = { notes: [n1, n3, n7],        durSteps: 1.6, vel: 0.86, spreadSec: 0 };
+      grid[4]  = { notes: [n1, n3, n5],        durSteps: 1.6, vel: 0.86, spreadSec: 0 };
       grid[7]  = { notes: [n1, n3, n5],        durSteps: 1.6, vel: 0.88, spreadSec: 0 };
       grid[10] = { notes: [bass5, n1, n3, n5], durSteps: 2.2, vel: 0.90, spreadSec: 0 };
-      grid[14] = { notes: [n3, n5, n7],        durSteps: 1.6, vel: 0.84, spreadSec: 0 };
+      grid[14] = { notes: [n3, n5, high1],     durSteps: 1.6, vel: 0.84, spreadSec: 0 };
       break;
 
     case 41: // 42: Acordes R&B Slow Jam
       grid[0]  = { notes: [bass1, n1, n3, n5], durSteps: 3.6, vel: 0.94, spreadSec: 0.012 };
       grid[4]  = { notes: [n3, n5, high1],     durSteps: 3.4, vel: 0.82, spreadSec: 0.010 };
-      grid[8]  = { notes: [bass1, n1, n3, n7], durSteps: 3.6, vel: 0.90, spreadSec: 0.012 };
+      grid[8]  = { notes: [bass1, ...openTriad], durSteps: 3.6, vel: 0.90, spreadSec: 0.012 };
       grid[12] = { notes: [bass5, n1, n3, n5], durSteps: 3.4, vel: 0.86, spreadSec: 0.010 };
       break;
 
@@ -567,18 +570,18 @@ export function resolveActiveStepEvent(grid, currentStep, stepProgress01 = 0) {
     return {
       originStep: step,
       event: grid[step],
-      remainingSteps: Math.max(0.45, grid[step].durSteps - stepProgress01)
+      remainingSteps: Math.max(0.35, grid[step].durSteps - stepProgress01)
     };
   }
   for (let offset = 1; offset < 16; offset++) {
     const prev = (step - offset + 16) % 16;
     if (grid[prev]) {
       const elapsedSteps = offset + stepProgress01;
-      const rem = Math.max(0.55, grid[prev].durSteps - elapsedSteps);
+      if (elapsedSteps >= grid[prev].durSteps) return null;
       return {
         originStep: prev,
         event: grid[prev],
-        remainingSteps: rem
+        remainingSteps: Math.max(0.25, grid[prev].durSteps - elapsedSteps)
       };
     }
   }
@@ -587,6 +590,7 @@ export function resolveActiveStepEvent(grid, currentStep, stepProgress01 = 0) {
 
 const heldDegrees = new Map();
 const manualVoices = new Set();
+const EARLY_PRESS_SEC = 0.045;
 let progressionDegree = null;
 let progressionEntry = null;
 const progressionVoices = new Set();
@@ -651,9 +655,9 @@ function fireAccompanimentEvent(degreeIndex, eventObj, when, durationSec, isProg
   if (!isProgression) {
     const now = ensureAudioUnlocked().currentTime;
     for (const voice of manualVoices) {
-      if (voice.endsAt <= now) manualVoices.delete(voice);
+      if (voice.handle.endsAt <= now) manualVoices.delete(voice);
     }
-    manualVoices.add(handle);
+    manualVoices.add({ degreeIndex, handle, when });
   }
 
   if (looperRecordHook) {
@@ -671,19 +675,31 @@ function fireAccompanimentEvent(degreeIndex, eventObj, when, durationSec, isProg
   return handle;
 }
 
+function markFiredStep(entry, stepIndex, when, scheduledTime = when) {
+  entry.lastFiredStep = stepIndex;
+  entry.lastFiredTime = when;
+  entry.firedStepTimes?.set(stepIndex, scheduledTime);
+}
+
 function scheduleDegree(degree, entry, patId, stepIndex, stepAudioTime, stepDur, barInCycle, isProgression = false) {
-  if (entry.lastFiredStep === stepIndex && (stepAudioTime - entry.lastFiredTime) < stepDur * 0.85) {
+  // El lookahead puede haber programado varios pasos para esta misma pulsación.
+  const lastFiredTime = entry.firedStepTimes?.get(stepIndex)
+    ?? (entry.lastFiredStep === stepIndex ? entry.lastFiredTime : undefined);
+  if (lastFiredTime !== undefined && Math.abs(stepAudioTime - lastFiredTime) < stepDur * 0.85) {
     return null;
   }
   const ev = buildPatternGrid(patId, degree, barInCycle)[stepIndex];
   if (!ev) return null;
 
-  entry.lastFiredStep = stepIndex;
-  entry.lastFiredTime = stepAudioTime;
+  markFiredStep(entry, stepIndex, stepAudioTime);
   if (isProgression || entry === Array.from(heldDegrees.values()).at(-1)) {
     setActiveHarmonicRootMidi(degree.rootMidi, isProgression ? 'progression' : 'manual');
   }
   return fireAccompanimentEvent(degree.degreeIndex, ev, stepAudioTime, Math.max(0.06, ev.durSteps * stepDur), isProgression);
+}
+
+function getSwungStepTime(stepIndex, stepTime, stepDur, drumPlaying) {
+  return stepTime + (drumPlaying ? getDrumSwingDelay(stepIndex, stepDur, getActiveDrumSwing()) : 0);
 }
 
 /**
@@ -722,7 +738,7 @@ export function onMasterClockStep(step16, stepTime, absStepIndex = null) {
   const patId = getActivePatternId();
   const step = step16 % 16;
   const barInCycle = Math.floor((absStepIndex ?? 0) / 16) % 4;
-  const when = stepTime + (st.drumPlaying ? getDrumSwingDelay(step, stepDur, getActiveDrumSwing()) : 0);
+  const when = getSwungStepTime(step, stepTime, stepDur, st.drumPlaying);
 
   if (hasProgression) {
     const degrees = getDiatonicDegrees(st.rootSemitone, st.scaleMode, st.progressionOctave, st.customScale, st.notation);
@@ -790,7 +806,8 @@ export function engageAccompanimentKey(degreeIndex, transportInfo = { running: f
 
   const entry = {
     lastFiredStep: -1,
-    lastFiredTime: 0
+    lastFiredTime: 0,
+    firedStepTimes: new Map()
   };
   heldDegrees.set(degreeIndex, entry);
 
@@ -798,11 +815,15 @@ export function engageAccompanimentKey(degreeIndex, transportInfo = { running: f
   const deg = degrees[degreeIndex] || degrees[0];
   setActiveHarmonicRootMidi(deg.rootMidi, 'manual');
 
+  const upcoming = transportInfo.running ? (transportInfo.upcomingSteps ?? []).filter(s => s.time > now) : [];
+  const nextStep = upcoming[0];
+  const earlyStep = nextStep && nextStep.time - now <= EARLY_PRESS_SEC ? nextStep : null;
   const isTransportRunning = transportInfo.running || standaloneTimer !== null;
-  const absStep = transportInfo.running
-    ? (transportInfo.absStepIndex ?? transportInfo.currentStep)
-    : (standaloneTimer === null ? 0 : standaloneStep);
-  const grid = buildPatternGrid(patId, deg, Math.floor(absStep / 16) % 4);
+  const absStep = earlyStep?.absStepIndex ?? (transportInfo.running
+    ? transportInfo.absStepIndex ?? transportInfo.currentStep
+    : standaloneTimer === null ? 0 : standaloneStep);
+  const barInCycle = Math.floor(absStep / 16) % 4;
+  const grid = buildPatternGrid(patId, deg, barInCycle);
 
   if (!isTransportRunning) {
     startStandaloneClockFromZero();
@@ -824,46 +845,71 @@ export function engageAccompanimentKey(degreeIndex, transportInfo = { running: f
     return;
   }
 
-  const curStep = transportInfo.running ? transportInfo.currentStep : standaloneStep;
-  const elapsedSec = transportInfo.running
-    ? Math.max(0, transportInfo.stepElapsedSec || 0)
-    : Math.max(0, now - standaloneLastStepTime);
-  const stepProgress01 = Math.min(0.95, elapsedSec / stepDur);
+  const step = absStep % 16;
+  const elapsedSec = earlyStep ? 0 : Math.max(0, transportInfo.running
+    ? transportInfo.stepElapsedSec || 0
+    : now - standaloneLastStepTime);
+  debugDeltaHook?.(Math.round(elapsedSec * 1000));
 
-  if (debugDeltaHook) {
-    debugDeltaHook(Math.round(elapsedSec * 1000));
+  const stepProgress01 = Math.min(1, elapsedSec / stepDur);
+  const resolved = earlyStep ? null : resolveActiveStepEvent(grid, step, stepProgress01);
+  const event = earlyStep ? grid[step] : resolved?.event;
+  const stepTime = earlyStep?.time ?? now - elapsedSec;
+  const swungTime = getSwungStepTime(step, stepTime, stepDur, st.drumPlaying);
+  const when = earlyStep && (!st.keyStrike || swungTime - now <= EARLY_PRESS_SEC) ? swungTime : now;
+
+  if (event) {
+    const duration = earlyStep ? Math.max(0.06, event.durSteps * stepDur)
+      : Math.max(0.08, resolved.remainingSteps * stepDur);
+    fireAccompanimentEvent(degreeIndex, event, when, duration);
+    markFiredStep(entry, step, when, swungTime);
   }
 
-  const resolved = resolveActiveStepEvent(grid, curStep, stepProgress01);
-
-  if (resolved && resolved.event) {
-    entry.lastFiredStep = curStep % 16;
-    entry.lastFiredTime = now;
-    const remSec = Math.max(0.08, resolved.remainingSteps * stepDur);
-    fireAccompanimentEvent(degreeIndex, resolved.event, now, remSec);
-  }
-
-  if (st.keyStrike && st.playMode === 'chord') {
-    const firedNotes = (resolved && resolved.event) ? resolved.event.notes : [];
-    if (firedNotes.length < 3) {
-      const extraNotes = deg.triadMidi.filter(n => !firedNotes.includes(n));
-      if (extraNotes.length > 0) {
-        fireAccompanimentEvent(degreeIndex, {
-          notes: extraNotes,
-          durSteps: 1.8,
-          vel: 0.75,
-          spreadSec: 0.008
-        }, now, stepDur * 1.8);
+  if (st.keyStrike && st.playMode === 'chord' && (event?.notes.length ?? 0) < 3) {
+    const notes = deg.triadMidi.filter(note => !event?.notes.includes(note));
+    if (notes.length > 0) {
+      let duration = (event ? 1.8 : 1.6) * stepDur;
+      for (let offset = 1; offset <= 16; offset++) {
+        const following = absStep + offset;
+        const time = upcoming.find(s => s.absStepIndex === following)?.time
+          ?? stepTime + offset * stepDur;
+        if (time - now >= duration) break;
+        const followingStep = following % 16;
+        const followingBar = Math.floor(following / 16) % 4;
+        const followingGrid = followingBar === barInCycle ? grid : buildPatternGrid(patId, deg, followingBar);
+        const nextAttack = getSwungStepTime(followingStep, time, stepDur, st.drumPlaying);
+        if (followingGrid[followingStep] && nextAttack > now) {
+          duration = Math.min(duration, nextAttack - now);
+          break;
+        }
       }
+      fireAccompanimentEvent(degreeIndex, { notes, vel: 0.75, spreadSec: 0.008 }, now, duration);
+      if (!event) markFiredStep(entry, step, now, swungTime);
     }
+  }
+
+  for (const stepInfo of earlyStep ? upcoming.slice(1) : upcoming) {
+    const stepIndex = stepInfo.absStepIndex % 16;
+    const when = getSwungStepTime(stepIndex, stepInfo.time, stepDur, st.drumPlaying);
+    const bar = Math.floor(stepInfo.absStepIndex / 16) % 4;
+    scheduleDegree(deg, entry, patId, stepIndex, when, stepDur, bar);
   }
 }
 
 export function releaseAccompanimentKey(degreeIndex) {
-  const entry = heldDegrees.get(degreeIndex);
-  if (!entry) return;
+  if (!heldDegrees.has(degreeIndex)) return;
 
-  // Al soltar la tecla, no cortamos en seco; las voces programadas caen con su releaseGain suave
+  const now = ensureAudioUnlocked().currentTime;
+  for (const voice of manualVoices) {
+    if (voice.handle.endsAt <= now) {
+      manualVoices.delete(voice);
+    } else if (voice.degreeIndex === degreeIndex && voice.when > now) {
+      voice.handle.stop(null, true);
+      manualVoices.delete(voice);
+    }
+  }
+
+  // Las voces que ya empezaron conservan su releaseGain programado.
   heldDegrees.delete(degreeIndex);
   updateManualHarmonicRoot();
 
@@ -878,7 +924,7 @@ export function releaseAccompanimentKey(degreeIndex) {
 
 export function stopAllAccompaniment() {
   for (const degreeIndex of heldDegrees.keys()) releaseAccompanimentKey(degreeIndex);
-  for (const voice of manualVoices) voice.stop(null, true);
+  for (const voice of manualVoices) voice.handle.stop(null, true);
   manualVoices.clear();
   stopStandaloneClock();
 }

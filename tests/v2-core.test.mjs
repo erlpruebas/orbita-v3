@@ -17,7 +17,10 @@ import {
   sanitizeCustomScale
 } from '../js/theory.js';
 import { detectSystemLang, INTERVAL_LABELS, resolveLang, SHORT_INTERVAL_LABELS, t } from '../js/i18n.js';
-import { ACCOMPANIMENT_PATTERNS, buildPatternGrid, getActiveAccompanimentPattern } from '../js/accompaniment.js';
+import {
+  ACCOMPANIMENT_PATTERNS, buildPatternGrid, getActiveAccompanimentPattern, onMasterClockStep,
+  resolveActiveStepEvent, stopAllAccompaniment
+} from '../js/accompaniment.js';
 import { BEAT_DICE_RECIPES, rollBeatDice } from '../js/beat-dice.js';
 import { POPULAR_PROGRESSIONS, selectProgression, setProgressionVisualCallback } from '../js/progressions.js';
 import { getState, setState } from '../js/state.js';
@@ -26,7 +29,8 @@ import {
   setReverbLevel, triggerSynthSidechain
 } from '../js/audio-core.js';
 import {
-  DRUM_PATTERNS, getActiveDrumPattern, getActiveDrumSwing, getActiveHarmonicRootMidi, playDrumPreviewOnce, setActiveHarmonicRootMidi,
+  DRUM_PATTERNS, getActiveDrumPattern, getActiveDrumSwing, getActiveHarmonicRootMidi, getDrumSwingDelay,
+  playDrumPreviewOnce, setActiveHarmonicRootMidi,
   stopActiveBassDrums, stopDrumPreview, triggerDrumPatternStep
 } from '../js/drum-engine.js';
 import {
@@ -40,6 +44,7 @@ import { measureAcousticLagFromCountIn } from '../js/voice-filter.js';
 import { encodeShortVideo, VIDEO_STYLES } from '../js/short-video.js';
 import { SYNTH_PRESETS, getPresetById, spawnSingleNoteVoice, startHumanizedVoiceGroup } from '../js/synth-presets.js';
 import { initKeyboardUI } from '../js/ui-keyboard.js';
+import { renderConfigModalList } from '../js/ui-modals.js';
 import {
   exportLooperSnapshot,
   extractTempoFromFilename,
@@ -253,8 +258,13 @@ test('los 50 patrones de acompañamiento conservan sus IDs y los modernos frasea
   assert.deepEqual(ACCOMPANIMENT_PATTERNS.map(({ id }) => id), Array.from({ length: 50 }, (_, id) => id));
   assert.equal(new Set(ACCOMPANIMENT_PATTERNS.map(({ name }) => name)).size, 50);
   assert.deepEqual(ACCOMPANIMENT_PATTERNS.slice(0, 9).map(({ name }) => name), [
-    'Trap Minimal Dark', 'Dembow Bounce', 'Pluggnb Dream 9ª', 'R&B Slow Swell',
+    'Trap Minimal Dark', 'Dembow Bounce', 'Pluggnb Dream', 'R&B Slow Swell',
     'Afro Pluck Groove', 'UKG Chop Stabs', 'Indie Chorus Band', 'Club Sidechain Pulse', 'Full Beat Arreglo'
+  ]);
+  assert.deepEqual([2, 14, 37].map(id => ACCOMPANIMENT_PATTERNS[id]), [
+    { id: 2, name: 'Pluggnb Dream', category: 'Pluggnb · Acordes soñadores' },
+    { id: 14, name: 'Arpegio Cristal', category: 'Arpegio · Tríada abierta' },
+    { id: 37, name: 'Acordes Lo-Fi Chillhop', category: 'Urbano · Tríadas cálidas' }
   ]);
   const [degree] = getDiatonicDegrees(0, 'm');
   for (const { id } of ACCOMPANIMENT_PATTERNS) {
@@ -273,8 +283,21 @@ test('los 50 patrones de acompañamiento conservan sus IDs y los modernos frasea
   assert.deepEqual(first, third);
   assert.ok(first[0].durSteps >= 8);
   assert.ok(!first[13] && second[13].notes[0] === 75 && fourth[13].notes[0] === 79);
-  assert.ok(buildPatternGrid(2, degree)[0].notes.includes(74));
+  assert.deepEqual(buildPatternGrid(2, degree)[0].notes, [48, 60, 67, 72, 75]);
   assert.notDeepEqual(buildPatternGrid(8, degree, 1), buildPatternGrid(8, degree, 3));
+});
+
+test('el enganche respeta los silencios y recupera solo la duración restante del evento anterior', () => {
+  const grid = new Array(16).fill(null);
+  const event = { notes: [60], durSteps: 1.75 };
+  grid[0] = event;
+
+  assert.equal(resolveActiveStepEvent(grid, 1, 0.75), null);
+  assert.equal(resolveActiveStepEvent(grid, 1, 0.875), null);
+  assert.deepEqual(resolveActiveStepEvent(grid, 1, 0.25), { originStep: 0, event, remainingSteps: 0.5 });
+  assert.deepEqual(resolveActiveStepEvent(grid, 1, 0.625), { originStep: 0, event, remainingSteps: 0.25 });
+  grid[0] = { notes: [60], durSteps: 0.9 };
+  assert.deepEqual(resolveActiveStepEvent(grid, 0, 0.8), { originStep: 0, event: grid[0], remainingSteps: 0.35 });
 });
 
 test('la claqueta detecta 118 ms sobre ruido suave y descarta el silencio y un ataque aislado', () => {
@@ -325,16 +348,28 @@ test('la claqueta detecta 118 ms sobre ruido suave y descarta el silencio y un a
 
 test('el filtro de voz tiene cuatro presets independientes de la captura', () => {
   const expected = [
-    { bleedStrength: 0, noiseStrength: 0, minGain: 1, roomDecay: 0, highpassHz: 40, deMudDb: 0, presenceDb: 0, lowpassHz: 20000 },
-    { bleedStrength: 0.75, noiseStrength: 0.55, minGain: 0.28, roomDecay: 0.45, highpassHz: 95, deMudDb: -2, presenceDb: 1.5, lowpassHz: 15000 },
-    { bleedStrength: 1.35, noiseStrength: 0.90, minGain: 0.11, roomDecay: 0.55, highpassHz: 135, deMudDb: -3.5, presenceDb: 2.8, lowpassHz: 12000 },
-    { bleedStrength: 2.15, noiseStrength: 1.25, minGain: 0.035, roomDecay: 0.65, highpassHz: 175, deMudDb: -5, presenceDb: 4, lowpassHz: 9500 }
+    { bleedStrength: 0, noiseStrength: 0, minGain: 1, roomDecay: 0, highpassHz: 40, deMudDb: 0, presenceDb: 0, lowpassHz: 20000, highBleedBoost: 1 },
+    { bleedStrength: 1.0, noiseStrength: 0.70, minGain: 0.20, roomDecay: 0.48, highpassHz: 95, deMudDb: -2, presenceDb: 1.0, lowpassHz: 7500, highBleedBoost: 1.6 },
+    { bleedStrength: 1.85, noiseStrength: 1.10, minGain: 0.06, roomDecay: 0.58, highpassHz: 135, deMudDb: -3.5, presenceDb: 0.5, lowpassHz: 4800, highBleedBoost: 2.8 },
+    { bleedStrength: 3.10, noiseStrength: 1.65, minGain: 0.015, roomDecay: 0.68, highpassHz: 175, deMudDb: -5, presenceDb: 0, lowpassHz: 3100, highBleedBoost: 4.8 }
   ];
   for (const [level, preset] of expected.entries()) assert.deepEqual(getVoiceFilterPreset(level), preset);
   getVoiceFilterPreset(0).highpassHz = 80;
   assert.deepEqual(getVoiceFilterPreset(0), expected[0]);
   assert.deepEqual(getVoiceFilterPreset(4), expected[0]);
 });
+
+// Proyección en cuadratura para medir cada tono sin confundir energía con fase.
+function toneRms(samples, hz, rate, startSec, endSec) {
+  let sine = 0;
+  let cosine = 0;
+  for (let i = rate * startSec; i < rate * endSec; i++) {
+    const phase = 2 * Math.PI * hz * i / rate;
+    sine += samples[i] * Math.sin(phase);
+    cosine += samples[i] * Math.cos(phase);
+  }
+  return Math.SQRT2 * Math.hypot(sine, cosine) / (rate * (endSec - startSec));
+}
 
 test('la STFT conserva los bits del nivel 0 y separa el sangrado de la voz simultánea', () => {
   const bits = new Uint32Array([0x3e800000, 0x80000000, 0x7fc12345, 0x00000001]);
@@ -354,22 +389,38 @@ test('la STFT conserva los bits del nivel 0 y separa el sangrado de la voz simul
     assert.deepEqual(raw, before);
     assert.deepEqual(new Uint32Array(buildFilteredVoiceSamples(raw, music, rate, 0).buffer), new Uint32Array(raw.buffer));
 
-    // Proyección en cuadratura para medir cada banda sin confundir energía con fase.
-    const bandRms = (samples, hz, startSec, endSec) => {
-      let sine = 0;
-      let cosine = 0;
-      for (let i = rate * startSec; i < rate * endSec; i++) {
-        sine += samples[i] * tone(i, hz);
-        cosine += samples[i] * Math.cos(2 * Math.PI * hz * i / rate);
-      }
-      return Math.SQRT2 * Math.hypot(sine, cosine) / (rate * (endSec - startSec));
-    };
+    const bandRms = (samples, hz, startSec, endSec) => toneRms(samples, hz, rate, startSec, endSec);
     const gain = (hz, start, end) => bandRms(filtered, hz, start, end) / bandRms(raw, hz, start, end);
     assert.ok(Math.abs(bandRms(raw, 440, 1.5, 3.5) - 0.12) < 1e-6);
     assert.ok(Math.abs(bandRms(raw, 1100, 1.5, 3.5) - 0.15) < 1e-6);
     assert.ok(20 * Math.log10(gain(440, 1.5, 3.5)) <= -12, `sangrado durante la voz a ${rate} Hz`);
     assert.ok(gain(1100, 1.5, 3.5) ** 2 >= 0.70, `energía vocal a ${rate} Hz`);
     assert.ok(20 * Math.log10(gain(440, 0.35, 0.7)) <= -14, `sangrado sin voz a ${rate} Hz`);
+  }
+});
+
+test('el filtro recorta progresivamente el hi-hat y conserva los dos tonos de voz', t => {
+  const rate = 48000;
+  const tone = (i, hz) => Math.sin(2 * Math.PI * hz * i / rate);
+  const hiHat = Float32Array.from({ length: 3 * rate }, (_, i) =>
+    0.24 * tone(i, 6500) + 0.16 * tone(i, 10000));
+  const raw = hiHat.map((sample, i) =>
+    0.35 * sample + (i >= rate ? 0.22 * tone(i, 350) + 0.16 * tone(i, 1100) : 0));
+  const levels = [0, 1, 2, 3].map(level => buildFilteredVoiceSamples(raw, hiHat, rate, level));
+  const measure = (samples, hz) => toneRms(samples, hz, rate, 1.3, 2.7);
+
+  for (const hz of [6500, 10000]) {
+    const base = measure(levels[0], hz);
+    const reductions = levels.map(samples => 20 * Math.log10(base / measure(samples, hz)));
+    assert.ok(reductions.every((db, level) => level === 0 || db > reductions[level - 1]),
+      `${hz} Hz: ${reductions.map(db => db.toFixed(2)).join(', ')} dB`);
+    assert.ok(reductions[3] >= 12, `${hz} Hz: ${reductions[3].toFixed(2)} dB en nivel 3`);
+    t.diagnostic(`${hz} Hz · ${reductions[3].toFixed(2)} dB de recorte en nivel 3`);
+  }
+  for (const hz of [350, 1100]) {
+    const retainedPower = (measure(levels[3], hz) / measure(levels[0], hz)) ** 2;
+    assert.ok(retainedPower >= 0.70, `${hz} Hz: ${retainedPower * 100}% de energía conservada`);
+    t.diagnostic(`${hz} Hz · ${(retainedPower * 100).toFixed(1)}% de energía conservada`);
   }
 });
 
@@ -840,7 +891,7 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       getElementById: id => id === 'loop-progress-fill' ? null : element
     });
     initKeyboardUI();
-    const pressKey = type => keyEvents.get(type)({ code: 'KeyZ', preventDefault() {} });
+    const pressKey = (type, code = 'KeyZ') => keyEvents.get(type)({ code, preventDefault() {} });
     const beforeAccompany = oscillators().length;
     const accompanimentStart = audio.currentTime + 0.01;
     setState({ accompaniment: 1, selectedAccompaniments: [0], keyStrike: true, metronomeEnabled: false,
@@ -860,7 +911,7 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
 
     audio.currentTime = accompanimentStart + 0.70;
     schedulerTick();
-    assert.deepEqual(pitchesNear(accompanimentStart + 0.75), [48, 52, 59].map(midiToFreq));
+    assert.deepEqual(pitchesNear(accompanimentStart + 0.75), [48, 52, 55].map(midiToFreq));
     pressKey('keyup');
 
     setState({ playMode: 'chord', octaveOffset: 2 });
@@ -936,25 +987,23 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       stopAllTransportForPlayback();
     });
 
-    await context.test('el Dado alterna familias, activa el kit correcto y arranca en fase sin perder el bucle', dice => {
+    await context.test('el Dado rellena bancos cortos y arranca en fase sin perder el bucle', dice => {
       const previous = { ...getState() };
       dice.after(() => {
         stopAllTransportForPlayback();
         importLooperSnapshot(null);
         setState(previous);
       });
-      const familyNames = BEAT_DICE_RECIPES.flatMap(({ styles }) => styles.map(({ es }) => es));
-      assert.equal(BEAT_DICE_RECIPES.length, 12);
-      assert.deepEqual(familyNames, [
-        'Trap Melódico', 'Trap Oscuro', 'Reggaeton Dark', 'Perreo Melancólico', 'Afro Amapiano', 'Afro Sunset',
-        'UK Garage 2-Step', 'Indie Bedroom Pop', 'Indie Electro', 'Drill Bounce', 'Pluggnb Cloud',
-        'Boom Bap Freestyle', 'Soft Afro House'
-      ]);
       const toast = { hidden: true };
       const getElementById = document.getElementById;
       dice.mock.method(document, 'getElementById', id => id === 'session-toast' ? toast : getElementById(id));
       dice.mock.method(globalThis, 'setTimeout', () => 0);
-      dice.mock.method(Math, 'random', () => 0);
+      let nextRandom = 0.435;
+      dice.mock.method(Math, 'random', () => {
+        const value = nextRandom;
+        nextRandom = 0;
+        return value;
+      });
       setState({ bpm: 130, lang: 'es', notation: 'solfege', metronomeEnabled: false, selectedSounds: [22],
         selectedDrums: [42], selectedAccompaniments: [49], playMode: 'chord', octaveOffset: -2 });
       const loop = { version: 1, bpm: 130, loopBars: 1, loopDurationSec: 240 / 130,
@@ -962,12 +1011,20 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       importLooperSnapshot(loop);
       const firstOrigin = audio.currentTime + 0.015;
       const firstRoll = rollBeatDice();
-      assert.equal(firstRoll.label, 'Trap Melódico');
-      assert.equal(toast.textContent, '🎲 Trap Melódico · 130 BPM · DOm');
+      assert.equal(firstRoll.label, 'Trap 808');
+      assert.equal(toast.textContent, '🎲 Trap 808 · 80 BPM · DO');
       assert.equal(toast.hidden, false);
       assert.equal(getActiveDrumPattern().id, 0);
-      assert.equal(getActiveAccompanimentPattern().id, 2);
-      assert.equal(getState().activeSoundSlot, 0);
+      assert.equal(getActiveAccompanimentPattern().id, 0);
+      const { selectedSounds, selectedDrums, selectedAccompaniments } = getState();
+      for (const [bank, firstFavorite, rolledId] of [[selectedSounds, 22, 21], [selectedDrums, 42, 0], [selectedAccompaniments, 49, 0]]) {
+        assert.equal(bank[0], firstFavorite);
+        assert.equal(bank.length, 9);
+        assert.equal(new Set(bank).size, 9);
+        assert.ok(bank.every(id => Number.isInteger(id) && 0 <= id && id <= 49));
+        assert.equal(bank[8], rolledId);
+      }
+      assert.equal(getState().activeSoundSlot, 8);
       assert.equal(getState().playMode, 'melody');
       assert.equal(getState().octaveOffset, 1);
       assert.equal(getState().drumPlaying, true);
@@ -981,12 +1038,12 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       const oldBass = firstVoices.find(node => node.frequency.value === midiToFreq(48));
 
       const secondOrigin = audio.currentTime + 0.015;
+      nextRandom = 0.435;
       const secondRoll = rollBeatDice();
-      assert.notEqual(secondRoll.recipe.id, firstRoll.recipe.id);
-      assert.equal(secondRoll.label, 'Trap Oscuro');
-      assert.equal(toast.textContent, '🎲 Trap Oscuro · 132 BPM · DOm');
+      assert.equal(secondRoll.label, 'Reggaeton Dark');
+      assert.equal(toast.textContent, '🎲 Reggaeton Dark · 80 BPM · DO');
       assert.equal(getTransportSnapshot().absStepIndex, 0);
-      assert.equal(getActiveAccompanimentPattern().id, 0);
+      assert.equal(getActiveAccompanimentPattern().id, 1);
       assert.ok(pitches(atTime(oscillators(), secondOrigin)).includes(midiToFreq(48)));
       assert.equal(oldBass.stopTimes.at(-1), audio.currentTime + 0.005);
       const restored = exportLooperSnapshot();
@@ -994,6 +1051,118 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       assert.equal(restored.events[0].id, 'original');
       assert.deepEqual(restored.events[0].notes, [64]);
       assert.ok(Math.abs(restored.events[0].offsetSec * restored.bpm - loop.events[0].offsetSec * loop.bpm) < 1e-9);
+    });
+
+    await context.test('200 tiradas usan el hueco 9 de los tres bancos completos y respetan favoritos y tempo', dice => {
+      const previous = { ...getState() };
+      dice.after(() => {
+        stopAllTransportForPlayback();
+        setState(previous);
+      });
+      const ranges = {
+        'Trap Melódico': [80, 96],
+        'Trap Oscuro': [80, 94],
+        'Reggaeton Dark': [88, 98],
+        'Perreo Melancólico': [90, 102],
+        'Afro Amapiano': [104, 114],
+        'Afro Sunset': [96, 110],
+        'UK Garage 2-Step': [110, 120],
+        'Indie Bedroom Pop': [80, 98],
+        'Indie Electro': [100, 116],
+        'Drill Bounce': [82, 96],
+        'Pluggnb Cloud': [82, 98],
+        'Boom Bap Freestyle': [82, 96],
+        'Soft Afro House': [112, 120]
+      };
+      assert.equal(BEAT_DICE_RECIPES.length, 12);
+      assert.deepEqual(BEAT_DICE_RECIPES.flatMap(({ styles }) => styles.map(({ es, bpm }) => [es, bpm])),
+        Object.entries(ranges));
+
+      let seed = 0x20261208;
+      dice.mock.method(Math, 'random', () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 2 ** 32;
+      });
+      dice.mock.method(globalThis, 'setTimeout', () => 0);
+      const initialBanks = {
+        selectedSounds: [22, 6, 9, 48, 41, 12, 0, 5, 37],
+        selectedDrums: [47, 28, 8, 3, 10, 15, 7, 31, 24],
+        selectedAccompaniments: [49, 25, 4, 17, 18, 19, 20, 1, 21]
+      };
+      const banks = Object.entries(initialBanks).map(([name, ids]) => ({
+        name, favorites: ids.slice(0, 8), lastId: ids[8], seen: new Set()
+      }));
+      setState(initialBanks);
+
+      for (let roll = 0; roll < 200; roll++) {
+        const { bpm, label } = rollBeatDice();
+        const st = getState();
+        assert.ok(Number.isInteger(bpm) && 80 <= bpm && bpm <= 120, `${label}: ${bpm} BPM`);
+        assert.equal(st.bpm, bpm);
+        assert.equal(st.activeSoundSlot, 8);
+        assert.equal(st.activeDrumSlot, 8);
+        assert.equal(st.accompaniment, 9);
+        assert.equal(st.playMode, 'melody');
+        assert.equal(st.octaveOffset, 1);
+        assert.ok(Number.isInteger(st.rootSemitone) && 0 <= st.rootSemitone && st.rootSemitone <= 11);
+        assert.ok(['M', 'm'].includes(st.scaleMode));
+        assert.ok(Number.isInteger(st.progressionIndex) && 0 <= st.progressionIndex && st.progressionIndex <= 15);
+        assert.ok([0, 1, 2].includes(st.humanize));
+        assert.equal(label, getActiveDrumPattern().name);
+        for (const bank of banks) {
+          const ids = st[bank.name];
+          assert.equal(ids.length, 9);
+          assert.deepEqual(ids.slice(0, 8), bank.favorites);
+          assert.ok(Number.isInteger(ids[8]) && 0 <= ids[8] && ids[8] <= 49, bank.name);
+          assert.notEqual(ids[8], bank.lastId, bank.name);
+          bank.lastId = ids[8];
+          bank.seen.add(ids[8]);
+        }
+      }
+      for (const { name, seen, favorites } of banks) {
+        assert.ok([...seen].some(id => id <= 8), name);
+        assert.ok([...seen].some(id => id >= 9), name);
+        assert.ok(favorites.some(id => seen.has(id)), name);
+      }
+    });
+
+    await context.test('el banco muestra y libera los dos huecos de un sonido duplicado por el Dado', bank => {
+      const previous = { ...getState() };
+      bank.after(() => setState(previous));
+      class BankElement extends EventTarget {
+        children = [];
+        classList = { toggle() {} };
+        setAttribute() {}
+        querySelector() { return this; }
+        set innerHTML(_) { this.children = []; }
+        appendChild(child) { this.children.push(child); }
+      }
+      const container = new BankElement();
+      const element = new BankElement();
+      replaceGlobal(bank, 'document', {
+        getElementById: id => id === 'config-list-container' ? container : element,
+        querySelector: () => element,
+        createElement: () => new BankElement()
+      });
+      const slot = id => container.children[id].children[0];
+      const click = id => slot(id).dispatchEvent(new Event('click'));
+      const favorites = [22, 1, 2, 3, 4, 5, 6, 7];
+      setState({ selectedSounds: [...favorites, 22], activeSoundSlot: 8 });
+      renderConfigModalList();
+      assert.equal(container.children.length, 50);
+      assert.equal(slot(22).textContent, '1·9');
+      click(49);
+      assert.deepEqual(getState().selectedSounds, [...favorites, 49]);
+      assert.equal(slot(22).textContent, '1');
+      assert.equal(slot(49).textContent, '9');
+
+      setState({ selectedSounds: [...favorites, 22] });
+      renderConfigModalList();
+      click(22);
+      assert.deepEqual(getState().selectedSounds, favorites.slice(1));
+      assert.equal(slot(22).textContent, '·');
+      assert.equal(slot(1).textContent, '1');
+      assert.equal(getState().activeSoundSlot, 6);
     });
 
     const storage = memoryStorage();
@@ -1109,6 +1278,105 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
         pressLooperClear();
         setState(original);
       }
+    });
+
+    await context.test('el teclado recupera el acompañamiento dentro del lookahead del reloj', async live => {
+      function startLiveAccompaniment(testContext, { bpm = 120, keyStrike = false } = {}) {
+        const previous = { ...getState() };
+        testContext.after(() => {
+          pressKey('keyup');
+          pressKey('keyup', 'KeyF');
+          stopAllAccompaniment();
+          stopAllTransportForPlayback();
+          setState(previous);
+        });
+        setState({ bpm, keyStrike, performanceMode: 'eco', drumPlaying: false, metronomeEnabled: false,
+          accompaniment: 1, selectedAccompaniments: [11], selectedDrums: [3], activeDrumSlot: 0,
+          playMode: 'chord', humanize: 0, octaveOffset: 0, rootSemitone: 0, scaleMode: 'M' });
+        assert.deepEqual(getTransportSnapshot().upcomingSteps, []);
+        const origin = audio.currentTime + 0.01;
+        startArmedTransportAt(origin, { drumPlaying: true });
+        assert.equal(schedulerInterval, 32);
+        return { origin, stepDur: 15 / bpm };
+      }
+
+      await live.test('35 ms tarde en Eco ataca el paso 0 ahora y recupera el paso 1 con swing', scenario => {
+        const { origin, stepDur } = startLiveAccompaniment(scenario);
+        audio.currentTime = origin + 0.035;
+        schedulerTick();
+        const snapshot = getTransportSnapshot();
+        assert.equal(snapshot.absStepIndex, 0);
+        assert.deepEqual(snapshot.upcomingSteps, [{ absStepIndex: 1, time: origin + stepDur }]);
+
+        const firstNote = oscillators().length;
+        pressKey('keydown');
+        const played = oscillators().slice(firstNote);
+        const step1Time = origin + stepDur + getDrumSwingDelay(1, stepDur, getActiveDrumSwing());
+        assert.ok(step1Time > origin + stepDur);
+        assert.deepEqual(pitches(atTime(played, audio.currentTime)), [midiToFreq(60)]);
+        assert.deepEqual(pitches(atTime(played, step1Time)), [midiToFreq(64)]);
+        assert.deepEqual(pitches(played), [60, 64].map(midiToFreq));
+      });
+
+      await live.test('30 ms antes del paso 0 evita el paso 15 y programa el 0 y el 1 una sola vez', scenario => {
+        const { origin, stepDur } = startLiveAccompaniment(scenario, { bpm: 160, keyStrike: true });
+        const downbeat = origin + 16 * stepDur;
+        audio.currentTime = downbeat - 0.030;
+        schedulerTick();
+        const snapshot = getTransportSnapshot();
+        assert.equal(snapshot.absStepIndex, 15);
+        assert.deepEqual(snapshot.upcomingSteps.map(s => s.absStepIndex), [16, 17]);
+
+        const firstNote = oscillators().length;
+        pressKey('keydown');
+        const [step0, step1] = snapshot.upcomingSteps;
+        // Los pasos siguen siendo únicos si se presentan de nuevo después del replay.
+        onMasterClockStep(0, step0.time, step0.absStepIndex);
+        onMasterClockStep(1, step1.time, step1.absStepIndex);
+        audio.currentTime = downbeat + 0.005;
+        schedulerTick();
+        const played = oscillators().slice(firstNote);
+        const step1Time = step1.time + getDrumSwingDelay(1, stepDur, getActiveDrumSwing());
+        assert.deepEqual(pitches(atTime(played, step0.time)), [midiToFreq(60)]);
+        assert.deepEqual(pitches(atTime(played, step1Time)), [midiToFreq(64)]);
+        const immediateNotes = played.filter(node => node.startTime < step0.time);
+        assert.deepEqual(pitches(immediateNotes), [64, 67].map(midiToFreq));
+        const [releaseGain] = immediateNotes[0].connections[0].connections[0].connections;
+        assert.ok(Math.abs(releaseGain.gain.targets[0].time - step1Time) < 1e-9);
+        assert.equal(pitches(played).length, 4);
+      });
+
+      await live.test('al cambiar del grado 0 al 5 a 40 ms del paso 0 se cancela solo el ataque futuro', scenario => {
+        const { origin, stepDur } = startLiveAccompaniment(scenario);
+        const downbeat = origin + 16 * stepDur;
+        const firstNote = oscillators().length;
+        const synthNotes = () => oscillators().slice(firstNote)
+          .filter(node => node.connections[0]?.kind === 'filter');
+        audio.currentTime = downbeat - 0.2;
+        schedulerTick();
+        pressKey('keydown');
+        const step15Time = downbeat - stepDur + getDrumSwingDelay(15, stepDur, getActiveDrumSwing());
+        const [started] = atTime(synthNotes(), step15Time);
+        assert.equal(started.frequency.value, midiToFreq(72));
+        const [releaseGain] = started.connections[0].connections[0].connections;
+        const [release] = releaseGain.gain.targets;
+        assert.ok(release.timeConstant * 5 >= 0.32);
+        const stopTimes = [...started.stopTimes];
+
+        audio.currentTime = downbeat - 0.040;
+        schedulerTick();
+        const [future] = atTime(synthNotes(), downbeat);
+        assert.equal(future.frequency.value, midiToFreq(60));
+        assert.ok(future.stopTimes.at(-1) > downbeat);
+        pressKey('keyup');
+        pressKey('keydown', 'KeyF');
+
+        assert.ok(future.stopTimes.at(-1) < downbeat);
+        assert.deepEqual(started.stopTimes, stopTimes);
+        assert.deepEqual(releaseGain.gain.targets, [release]);
+        const audible = atTime(synthNotes(), downbeat).filter(node => node.stopTimes.at(-1) > node.startTime);
+        assert.deepEqual(pitches(audible), [midiToFreq(69)]);
+      });
     });
 
     await context.test('cada modo ajusta convolución, saturación y capas de batería', () => {
@@ -1564,10 +1832,18 @@ test('el reloj coordina progresión, acompañamiento, teclado, Dado y looper', a
       const highpasses = audio.nodes.filter(node => node.type === 'highpass' && node.frequency.value === 175);
       assert.equal(highpasses.length, 2);
       assert.equal(highpasses[0].connections[0], highpasses[1]);
-      assert.equal(highpasses[1].connections[0].frequency.value, 250);
-      assert.equal(highpasses[1].connections[0].connections[0].frequency.value, 3300);
+      const [deMud] = highpasses[1].connections;
+      assert.equal(deMud.frequency.value, 250);
+      const [presence] = deMud.connections;
+      assert.equal(presence.frequency.value, 3300);
+      const [lowpass] = presence.connections;
+      const [lowpass2] = lowpass.connections;
+      const lowpasses = [lowpass, lowpass2];
+      assert.ok(lowpasses.every(node => node.type === 'lowpass' && node.frequency.value === 3100));
+      assert.deepEqual(lowpasses.map(node => node.Q.value), highpasses.map(node => node.Q.value));
       updateLivePreviewMix({ ...settings, voiceFilter: 2 });
       assert.ok(highpasses.every(node => node.frequency.targets.at(-1).value === 135));
+      assert.ok(lowpasses.every(node => node.frequency.targets.at(-1).value === 4800));
       audio.currentTime = music.startTime + 0.25;
       assert.equal(getCurrentPreviewPositionSec(), 0.85);
 

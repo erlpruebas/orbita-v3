@@ -123,7 +123,7 @@ test('el teclado Custom reproduce el zigzag del chasis y la PWA usa la caché ac
     .map(file => readFile(new URL(file, root), 'utf8')));
   assert.match(css, /html, body\s*\{[^}]*height:\s*100dvh;[^}]*overflow:\s*clip/);
   assert.match(tokens, /--chassis-bg:\s*#141518;/);
-  assert.match(serviceWorker, /const CACHE_NAME = 'orbita-v3-hw-v1';/);
+  assert.match(serviceWorker, /const CACHE_NAME = 'orbita-v3-hw-v2';/);
 });
 
 test('el looper tiene cuatro botones de 32 px y un selector de audio oculto', async () => {
